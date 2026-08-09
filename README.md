@@ -4,7 +4,7 @@
 
 ## English
 
-A single-file, local-first audio player with real-time spectrum visualization and a built-in equalizer. Runs entirely in your browser — no server, no upload, no tracking.
+A music player with real-time spectrum visualization and a built-in 10-band EQ. Single file, runs entirely in your browser — no server, no upload, no tracking.
 
 ### ✨ Features
 
@@ -99,7 +99,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 ## 中文
 
-一个单文件、本地优先的音频播放器，带实时频谱可视化与内置均衡器。完全在浏览器中运行——无服务器、不上传、无追踪。
+一款带实时频谱可视化与内置十段均衡器的音乐播放器。单文件，完全在浏览器中运行——无服务器、不上传、无追踪。
 
 ### ✨ 功能特性
 
