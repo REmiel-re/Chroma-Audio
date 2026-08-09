@@ -30,7 +30,7 @@ The project itself started as a tiny HTML test for extracting the dominant color
 
 #### Playlist
 
-Load multiple audio files at once via the file picker or by dragging them onto the window. Tracks are managed in a list and play in order automatically. Files are read locally and never uploaded.
+Load multiple audio files at once via the file picker or by dragging them onto the window. Tracks are managed in a list and play in order automatically. Files never leave your device.
 
 #### Spectrum Visualization
 
@@ -42,7 +42,7 @@ The spectrum view superimposes two curves at the same time: one shows the freque
 
 #### Custom Background
 
-You can set a photo as the player background. The image is read locally only. A cropping tool lets you drag to reposition and use the scroll wheel or a slider to zoom, with the crop frame following the current window aspect ratio. A background veil slider from 0.2 to 0.9 darkens the image so the interface stays readable.
+You can set a photo as the player background. A cropping tool lets you drag to reposition and use the scroll wheel or a slider to zoom, with the crop frame following the current window aspect ratio. A background veil slider from 0.2 to 0.9 darkens the image so the interface stays readable.
 
 #### Accent Color Extraction
 
@@ -50,7 +50,7 @@ When a background image is uploaded, the system extracts colors from it and show
 
 #### 10-Band Equalizer
 
-Ten bands cover 31 Hz up to 16 kHz, each adjustable within ±12 dB. The first and last bands use shelving filters — low-shelf and high-shelf — which lift or cut the entire low and high regions. The eight bands in between use peaking filters for precise boosting or cutting of individual frequencies. This matches the structure of professional hardware equalizers.
+Ten bands cover 31 Hz up to 16 kHz, each adjustable within ±10 dB. The first and last bands use shelving filters — low-shelf and high-shelf — which lift or cut the entire low and high regions. The eight bands in between use peaking filters for precise boosting or cutting of individual frequencies. This matches the structure of professional hardware equalizers.
 
 #### Anti-Clipping Headroom
 
@@ -70,7 +70,7 @@ In fullscreen mode, the current version exits only via the Esc key, which follow
 
 ### 🚀 Usage
 
-Open the HTML file in any modern browser such as Chrome, Edge, Firefox or Safari. Drag audio files onto the window or click the open button, then enjoy. Everything runs locally and the player works offline.
+Open the HTML file in any modern browser such as Chrome, Edge, Firefox or Safari. Drag audio files onto the window or click the open button, then enjoy. The player works offline.
 
 ### 🤖 Development Note
 
@@ -125,7 +125,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 #### 播放列表
 
-通过文件选择器一次选择多个音频文件，或直接拖入窗口。曲目在列表中统一管理，自动按顺序播放。文件仅在本地读取，绝不经过网络。
+通过文件选择器一次选择多个音频文件，或直接拖入窗口。曲目在列表中统一管理，自动按顺序播放。文件不会离开你的设备。
 
 #### 频谱可视化
 
@@ -137,7 +137,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 #### 画布背景自定义
 
-可以为播放器设置照片背景。图片仅在本地读取。裁剪工具支持拖拽调整位置，滚轮或滑块控制缩放，取景范围跟随当前窗口比例。背景遮罩可在 0.2 至 0.9 之间调节，压暗图片以保证界面清晰可读。
+可以为播放器设置照片背景。裁剪工具支持拖拽调整位置，滚轮或滑块控制缩放，取景范围跟随当前窗口比例。背景遮罩可在 0.2 至 0.9 之间调节，压暗图片以保证界面清晰可读。
 
 #### 主色调提取
 
@@ -145,7 +145,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 #### 十段均衡器
 
-十个频段覆盖 31 Hz 至 16 kHz，每段可在 ±12 dB 范围内调节。首尾两段采用架式滤波器，低频架式和高频架式整体抬升或压低低音区与高音区。中间八段采用峰值滤波器，对单个频点进行精确提升或衰减。这一结构与专业硬件均衡器一致。
+十个频段覆盖 31 Hz 至 16 kHz，每段可在 ±10 dB 范围内调节。首尾两段采用架式滤波器，低频架式和高频架式整体抬升或压低低音区与高音区。中间八段采用峰值滤波器，对单个频点进行精确提升或衰减。这一结构与专业硬件均衡器一致。
 
 #### 防失真减益
 
@@ -165,7 +165,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 ### 🚀 使用方法
 
-用任意现代浏览器打开 HTML 文件即可，如 Chrome、Edge、Firefox、Safari。将音频文件拖入窗口或点击打开按钮即可播放。一切均在本地运行，离线也可使用。
+用任意现代浏览器打开 HTML 文件即可，如 Chrome、Edge、Firefox、Safari。将音频文件拖入窗口或点击打开按钮即可播放。离线也可使用。
 
 ### 🤖 开发说明
 

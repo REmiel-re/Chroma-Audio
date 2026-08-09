@@ -2666,7 +2666,18 @@
         const el = $(sel);
         if (el) el.setAttribute(attr, tr(key));
       }
+      const DEFAULT_PALETTE = [
+        [231, 101, 69],
+        [210, 175, 91],
+        [101, 154, 128],
+        [187, 105, 110],
+      ];
       let currentPalette = [];
+      function updateSwatchTitles() {
+        document
+          .querySelectorAll(".swatch")
+          .forEach((b) => (b.title = tr("useColor")));
+      }
       function applyLanguage(skipSave = false) {
         document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
         setText("#playlistBtn", "playlist");
@@ -2743,7 +2754,7 @@
         setText("#cancelCrop", "cancel");
         setText("#applyCrop", "applyBg");
         renderPlaylist();
-        renderColors(currentPalette);
+        updateSwatchTitles();
         if (!skipSave) saveState();
       }
       function audioInfo(file) {
@@ -5066,10 +5077,11 @@
           cs.style.setProperty("--hue-pos", (rgbHue(c) / 360) * 100 + "%");
         saveState();
       }
-      function renderColors(cs) {
+      function renderColors(cs, options = {}) {
         currentPalette = cs || [];
+        const selectFirst = options.selectFirst !== false;
         $("#swatches").innerHTML = "";
-        cs.forEach((c, i) => {
+        currentPalette.forEach((c, i) => {
           let b = document.createElement("button");
           b.className = "swatch";
           b.dataset.c = c.join(",");
@@ -5077,16 +5089,11 @@
           b.title = tr("useColor");
           b.onclick = () => setAccent(c);
           $("#swatches").append(b);
-          if (i === 0) setAccent(c);
+          if (selectFirst && i === 0) setAccent(c);
         });
       }
       setPhotoBg(false);
-      renderColors([
-        [231, 101, 69],
-        [210, 175, 91],
-        [101, 154, 128],
-        [187, 105, 110],
-      ]);
+      renderColors(DEFAULT_PALETTE);
       {
         let draggingColor = false,
           scale = $("#colorScale"),
@@ -5119,7 +5126,8 @@
         setPhotoBg(false);
         $("#darkness").value = 0.58;
         document.documentElement.style.setProperty("--veil", ".58");
-        setAccent([231, 101, 69]);
+        renderColors(DEFAULT_PALETTE, { selectFirst: false });
+        setAccent(DEFAULT_PALETTE[0]);
         dbDel("background").catch(() => {});
         saveState();
         toast(tr("restored"));
