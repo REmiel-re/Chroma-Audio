@@ -131,6 +131,23 @@ Starting from version 1.2.8, the code is formatted with proper line breaks; earl
 
 自 1.2.8 起代码改为规范化换行排版，此前版本为压缩的单行格式。
 
+---
+
+## 💬 Feedback & Contributions / 反馈与参与
+
+Found a bug or have a feature idea? Open an issue on GitHub. Issues are the official feedback channel for this project.
+
+发现 bug 或有功能想法？请在 GitHub 上提交 Issue，这是本项目的官方反馈渠道。
+
+- Report bugs / 报告 Bug：https://github.com/REmiel-re/Chroma-Audio/issues/new
+- Fork and experiment / Fork 自由改造：https://github.com/REmiel-re/Chroma-Audio/fork
+- See what others have built / 看看别人的改造成果：https://github.com/REmiel-re/Chroma-Audio/forks
+- Discuss ideas / 讨论想法：https://github.com/REmiel-re/Chroma-Audio/discussions
+
+The author is not a front-end developer — this project is an AI-assisted creation built from personal ideas. All feedback and creative spins are welcome.
+
+作者并非前端开发者——本项目是基于个人想法的 AI 辅助创作。欢迎一切反馈与创意改造。
+
 ## 📄 License / 许可
 
 [MIT](LICENSE) © 2026 [REmiel-re](https://github.com/REmiel-re)
