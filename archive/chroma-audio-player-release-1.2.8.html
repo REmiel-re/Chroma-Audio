@@ -3363,6 +3363,14 @@
         if (m.track) a.push("#" + String(m.track).split("/")[0]);
         return a.length ? a.join(" · ") : tr("localFile");
       }
+      function esc(value) {
+        return String(value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
       function trackTitle(t) {
         return (
           (t.meta && t.meta.title && t.meta.title.trim()) ||
@@ -3383,7 +3391,7 @@
         $("#playlist").innerHTML = tracks
           .map(
             (t, i) =>
-              `<button class="playlist-item${i === currentTrack ? " on" : ""}" data-i="${i}"><span class="track-index">${i === currentTrack && !audio.paused ? "▶" : String(i + 1).padStart(2, "0")}</span><span class="playlist-title"><span class="playlist-name">${trackTitle(t)}</span><span class="playlist-meta">${metaLine(t)}</span></span><span class="remove-track" data-remove="${i}" title="${tr("remove")}"><span aria-hidden="true">×</span></span></button>`,
+              `<button class="playlist-item${i === currentTrack ? " on" : ""}" data-i="${i}"><span class="track-index">${i === currentTrack && !audio.paused ? "▶" : String(i + 1).padStart(2, "0")}</span><span class="playlist-title"><span class="playlist-name">${esc(trackTitle(t))}</span><span class="playlist-meta">${esc(metaLine(t))}</span></span><span class="remove-track" data-remove="${i}" title="${tr("remove")}"><span aria-hidden="true">×</span></span></button>`,
           )
           .join("");
         requestAnimationFrame(syncPlaylistScrollbar);
