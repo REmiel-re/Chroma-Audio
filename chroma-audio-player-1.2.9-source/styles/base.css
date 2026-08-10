@@ -1,0 +1,194 @@
+      :root {
+        --accent: #e76545;
+        --accent-rgb: 231, 101, 69;
+        --accent-contrast: #10110f;
+        --bg: #000;
+        --panel: #191a17;
+        --text: #f3f2ed;
+        --muted: #999b94;
+        --line: #30312d;
+        --veil: 0.58;
+        --radius: 18px;
+      }
+      * {
+        box-sizing: border-box;
+        cursor: none !important;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      html,
+      body,
+      body *,
+      body *::before,
+      body *::after,
+      button,
+      input,
+      select,
+      svg,
+      use {
+        cursor: none !important;
+        -webkit-user-select: none !important;
+        user-select: none !important;
+        -webkit-touch-callout: none;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      html {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      html::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        overflow-x: hidden;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      .backdrop {
+        display: none;
+      }
+      .veil {
+        display: none;
+      }
+      .shell {
+        min-height: 100%;
+        max-width: 1120px;
+        margin: auto;
+        padding: 0 28px 36px;
+      }
+      .top {
+        height: 76px;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+        gap: 12px;
+      }
+      .brand {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+      .brand-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.14);
+      }
+      .brand span {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .grow {
+        flex: 1;
+      }
+      body:not(.photo-bg) {
+        --accent-contrast: #10110f;
+      }
+      body:not(.photo-bg) .primary,
+      body:not(.photo-bg) .play {
+        color: #10110f !important;
+      }
+      body.photo-bg .primary,
+      body.photo-bg .play {
+        color: var(--accent-contrast);
+      }
+      .icon-btn,
+      .text-btn,
+      .primary {
+        border: 1px solid var(--line);
+        background: rgba(25, 26, 23, 0.7);
+        color: var(--text);
+        height: 40px;
+        border-radius: 999px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: 0.18s;
+      }
+      .icon-btn {
+        width: 40px;
+        padding: 0;
+      }
+      .text-btn,
+      .primary {
+        padding: 0 17px;
+        min-width: max-content;
+        white-space: nowrap;
+      }
+      .lang-btn {
+        min-width: 76px;
+        font-variant-numeric: tabular-nums;
+      }
+      .primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-contrast);
+        font-weight: 650;
+      }
+      .icon-btn:hover,
+      .text-btn:hover {
+        border-color: var(--accent);
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .icon {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      main {
+        padding-top: 44px;
+      }
+      .intro {
+        display: flex;
+        align-items: end;
+        gap: 24px;
+        margin-bottom: 22px;
+      }
+      .intro h1 {
+        font-size: clamp(30px, 5vw, 54px);
+        line-height: 1;
+        margin: 0;
+        font-weight: 760;
+        letter-spacing: -0.045em;
+      }
+      .intro p {
+        margin: 0 0 3px auto;
+        color: var(--muted);
+        font-size: 13px;
+        text-align: right;
+        line-height: 1.6;
+      }

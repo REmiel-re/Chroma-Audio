@@ -72,6 +72,24 @@ In fullscreen mode, the current version exits only via the Esc key, which follow
 
 Open the HTML file in any modern browser such as Chrome, Edge, Firefox or Safari. Drag audio files onto the window or click the open button, then enjoy. The player works offline.
 
+### 🧩 Source Code
+
+The single-file release is built from a modular source tree in [`chroma-audio-player-1.2.9-source/`](chroma-audio-player-1.2.9-source/), split by responsibility:
+
+- `index.html` — page structure and SVG icons
+- `styles/` — base, player, appearance, equalizer, playlist, spectrum, responsive CSS
+- `scripts/` — core, audio-analysis, playlist, player, interface, appearance JS
+- `build.mjs` — combines the source files into the single-file distributable
+
+After editing, rebuild with:
+
+```sh
+cd chroma-audio-player-1.2.9-source
+node build.mjs
+```
+
+Then copy the generated `chroma-audio-player-release-1.2.9.bundled.html` over `index.html` to publish. The build output is byte-identical to the published file.
+
 ### 🤖 Development Note
 
 This project is an AI-assisted creation. The author provided the product ideas, feature requirements and design direction; the front-end implementation was written with the assistance of AI. The author is not a front-end developer — the code may not be elegant, but the ideas are the core value.
@@ -166,6 +184,24 @@ The author is not a front-end developer — this project is an AI-assisted creat
 ### 🚀 使用方法
 
 用任意现代浏览器打开 HTML 文件即可，如 Chrome、Edge、Firefox、Safari。将音频文件拖入窗口或点击打开按钮即可播放。离线也可使用。
+
+### 🧩 源码（模块化）
+
+单文件发布版由模块化源码 [`chroma-audio-player-1.2.9-source/`](chroma-audio-player-1.2.9-source/) 构建而来，按职责拆分：
+
+- `index.html` — 页面结构与 SVG 图标
+- `styles/` — 基础、播放器、外观、均衡器、播放列表、频谱、响应式样式
+- `scripts/` — core、音频分析、播放列表、播放器、交互、外观脚本
+- `build.mjs` — 将源码打包为单文件发布版
+
+修改源码后重新构建：
+
+```sh
+cd chroma-audio-player-1.2.9-source
+node build.mjs
+```
+
+再将生成的 `chroma-audio-player-release-1.2.9.bundled.html` 覆盖根目录 `index.html` 即可发布。构建产物与发布版逐字节一致。
 
 ### 🤖 开发说明
 
