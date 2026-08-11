@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 
 const cssFiles = ['base.css', 'player.css', 'appearance.css', 'equalizer.css', 'playlist.css', 'spectrum.css', 'responsive.css'];
 const jsFiles = ['core.js', 'audio-analysis.js', 'playlist.js', 'player.js', 'interface.js', 'appearance.js'];
-let html = await readFile("index.html", "utf8");
+let html = await readFile("page.template.html", "utf8");
 const css = (await Promise.all(cssFiles.map((name) => readFile(`styles/${name}`, "utf8")))).join("");
 const js = (await Promise.all(jsFiles.map((name) => readFile(`scripts/${name}`, "utf8")))).join("");
 
