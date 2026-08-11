@@ -577,6 +577,18 @@
         font-size: 10px;
         letter-spacing: 0.03em;
       }
+
+      .visual { overflow: hidden; }
+      .visual.visual-toggle-animating {
+        min-height: 0;
+        transition: height .46s cubic-bezier(.22,1,.36,1);
+      }
+      .visual.visual-toggle-animating canvas {
+        position: absolute;
+        inset: 0 auto auto 0;
+      }
+      .player.visual-collapsed .visual { min-height:0; pointer-events:none; }
+      .player.visual-collapsed .visual:not(.visual-toggle-animating) { opacity:0; height:0; }
       .drawer-mask {
         position: fixed;
         inset: 0;
@@ -925,6 +937,9 @@
       .transport .play {
         flex: none;
       }
+
+      .visual-mode-picker{display:flex;gap:8px;margin-top:14px}.visual-mode-picker .text-btn.on{color:var(--text);border-color:rgba(var(--accent-rgb),.62);background:rgba(var(--accent-rgb),.1)}
+      .visual-toggle-row{min-height:42px}.visual-switch{display:inline-flex;align-items:center;gap:10px;padding:0;border:0;background:transparent;color:var(--muted);font-size:12px}.visual-switch i{position:relative;display:block;width:42px;height:24px;border:1px solid rgba(255,255,255,.18);border-radius:99px;background:rgba(255,255,255,.055);transition:.22s ease}.visual-switch i:after{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;background:rgba(255,255,255,.62);transition:transform .22s cubic-bezier(.22,1,.36,1),background .22s}.visual-switch.on{color:var(--text)}.visual-switch.on i{border-color:rgba(var(--accent-rgb),.68);background:rgba(var(--accent-rgb),.24)}.visual-switch.on i:after{transform:translateX(18px);background:var(--accent)}
       .equalizer {
         margin-top: 16px;
         padding: 19px 21px 17px;
@@ -2218,6 +2233,20 @@
           <button class="text-btn" id="resetBg">恢复默认</button>
         </div>
       </div>
+      <div class="section visual-settings">
+        <h3 id="visualSettingTitle">可视化</h3>
+        <p id="visualSettingDesc">折叠后停止实时画布渲染，播放与切歌不受影响。</p>
+        <div class="setting-row visual-toggle-row">
+          <label for="visualToggle" id="visualToggleLabel">显示可视化区域</label>
+          <button class="visual-switch on" id="visualToggle" type="button" role="switch" aria-checked="true">
+            <span class="visual-switch-text">开启</span><i aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="visual-mode-picker" role="group" aria-label="可视化样式">
+          <button class="text-btn on" id="modeRing" type="button" data-visual-mode="ring">环形</button>
+          <button class="text-btn" id="modeRibbon" type="button" data-visual-mode="ribbon">电平带</button>
+        </div>
+      </div>
       <div class="section">
         <h3>界面强调色</h3>
         <p>
@@ -2334,7 +2363,9 @@
       let savedState = readState(),
         eqEnabled = savedState.eqEnabled !== false,
         preampDb = Number.isFinite(savedState.preamp) ? savedState.preamp : -3,
-        lang = savedState.lang === "en" ? "en" : "zh";
+        lang = savedState.lang === "en" ? "en" : "zh",
+        visualEnabled = savedState.visualEnabled !== false,
+        visualMode = savedState.visualMode === "ribbon" ? "ribbon" : "ring";
       function saveState() {
         if (restoring) return;
         clearTimeout(saveTimer);
@@ -2357,6 +2388,8 @@
                 eqEnabled,
                 preamp: preampDb,
                 lang,
+                visualEnabled,
+                visualMode,
               }),
             );
           } catch (e) {}
@@ -2439,7 +2472,10 @@
         centerGlow = 0.12,
         progressWipe = 1,
         progressWipeFrom = 0,
-        progressWipeStart = 0;
+        progressWipeStart = 0,
+        ribbonEraseActive = false,
+        ribbonEraseFrom = 0,
+        ribbonEraseStart = 0;
       let cropSource = null,
         cropPreviewURL = null,
         cropScale = 1,
@@ -2558,6 +2594,12 @@
           restoreWarn: "页面信息恢复失败",
           langButton: "EN",
           switchLang: "Switch language",
+          visualSettingTitle: "可视化",
+          visualSettingDesc: "折叠后停止实时画布渲染，播放与切歌不受影响。",
+          visualToggleLabel: "显示可视化区域",
+          visualModeLabel: "可视化样式",
+          ringMode: "环形",
+          ribbonMode: "电平带",
         },
         en: {
           playlist: "Playlist",
@@ -2648,6 +2690,12 @@
           restoreWarn: "Failed to restore app state",
           langButton: "CN",
           switchLang: "切换语言",
+          visualSettingTitle: "Visualizer",
+          visualSettingDesc: "Collapsing stops live canvas rendering without affecting playback or track changes.",
+          visualToggleLabel: "Show visualizer",
+          visualModeLabel: "Visualization style",
+          ringMode: "Ring",
+          ribbonMode: "Level ribbon",
         },
       };
       const tr = (key, ...args) => {
@@ -2735,7 +2783,9 @@
         setAttr("#closePlaylist", "aria-label", "closePlaylist");
         setText(".drawer h2", "appearanceTitle");
         setAttr("#closeDrawer", "aria-label", "close");
-        const secs = document.querySelectorAll(".section");
+        // Scope section lookup to the appearance drawer. Global .section indexes
+        // also include player sections and became invalid after adding Visualizer.
+        const secs = document.querySelectorAll("#drawer > .section");
         if (secs[0]) {
           secs[0].querySelector("h3").textContent = tr("bgPhoto");
           secs[0].querySelector("p").textContent = tr("bgDesc");
@@ -2743,10 +2793,17 @@
         setText("#bgPick", "bgPick");
         setText("label[for='darkness']", "bgVeil");
         setText("#resetBg", "restoreDefault");
-        if (secs[1]) {
-          secs[1].querySelector("h3").textContent = tr("accentColor");
-          secs[1].querySelector("p").textContent = tr("accentDesc");
+        if (secs[2]) {
+          secs[2].querySelector("h3").textContent = tr("accentColor");
+          secs[2].querySelector("p").textContent = tr("accentDesc");
         }
+        setText("#visualSettingTitle", "visualSettingTitle");
+        setText("#visualSettingDesc", "visualSettingDesc");
+        setText("#visualToggleLabel", "visualToggleLabel");
+        setAttr(".visual-mode-picker", "aria-label", "visualModeLabel");
+        setText("#modeRing", "ringMode");
+        setText("#modeRibbon", "ribbonMode");
+        updateVisualControls();
         setText(".manual-color small", "manualHue");
         setAttr("#colorScale", "aria-label", "chooseAccent");
         setAttr("#cropImage", "alt", "cropAlt");
@@ -3658,6 +3715,8 @@
         );
         progressWipe = progressWipeFrom > 0.001 ? 0 : 1;
         progressWipeStart = progressWipe < 1 ? performance.now() : 0;
+        ribbonEraseActive = false;
+        ribbonEraseFrom = 0;
         visualProgress = 0;
         if (!initialRevealDone) {
           visualFade = 0;
@@ -3953,7 +4012,7 @@
         setIcon($("#play"), "i-pause");
         setAttr("#play", "aria-label", "pause");
         renderPlaylist();
-        draw();
+        startVisualization();
       };
       audio.onpause = () => {
         setIcon($("#play"), "i-play");
@@ -3981,7 +4040,14 @@
         if (currentTrack < tracks.length - 1)
           selectTrack(currentTrack + 1, true);
         else if (listLoop && tracks.length) selectTrack(0, true);
-        else setIcon($("#play"), "i-play");
+        else {
+          setIcon($("#play"), "i-play");
+          if (visualMode === "ribbon") {
+            ribbonEraseFrom = Math.max(visualProgress, 0.998);
+            ribbonEraseStart = performance.now();
+            ribbonEraseActive = true;
+          }
+        }
       };
       $("#seek").onpointerdown = () => (seeking = true);
       $("#seek").oninput = (e) => {
@@ -4119,8 +4185,27 @@
         spectrumSizeDirty = true,
         spectrumFrame = 0,
         spectrumW = 0,
-        spectrumH = 0;
-      new IntersectionObserver((e) => (spectrumVisible = e[0].isIntersecting), {
+        spectrumH = 0,
+        spectrumRAF = 0;
+      function stopSpectrumLoop() {
+        cancelAnimationFrame(spectrumRAF);
+        spectrumRAF = 0;
+      }
+      function startSpectrumLoop() {
+        if (spectrumRAF || !spectrumVisible || document.hidden) return;
+        const loop = (now) => {
+          spectrumRAF = 0;
+          if (!spectrumVisible || document.hidden) return;
+          drawSpectrum(now);
+          spectrumRAF = requestAnimationFrame(loop);
+        };
+        spectrumRAF = requestAnimationFrame(loop);
+      }
+      new IntersectionObserver((entries) => {
+        spectrumVisible = entries[0].isIntersecting;
+        if (spectrumVisible) startSpectrumLoop();
+        else stopSpectrumLoop();
+      }, {
         rootMargin: "100px",
       }).observe($("#spectrumCard"));
       new ResizeObserver(() => (spectrumSizeDirty = true)).observe(
@@ -4348,12 +4433,38 @@
         }
         ctx.restore();
       }
+      const ribbonFast = new Float32Array(96), ribbonSlow = new Float32Array(96);
+      let ribbonReveal = visualMode === "ribbon" ? 0 : 1,
+        ribbonRevealActive = visualMode === "ribbon",
+        ribbonRevealPlayed = visualMode === "ribbon",
+        visualizationRunning = false, visualTransitioning = false;
+      function stopVisualization() {
+        visualizationRunning = false; cancelAnimationFrame(raf); raf = 0;
+      }
+      function startVisualization() {
+        if ((!visualEnabled && !visualTransitioning) || document.hidden || visualizationRunning) return;
+        visualizationRunning = true; resizeDirty = true; draw();
+      }
+      function drawRibbon(w, h, accent) {
+        if (!analyser || !data) return;
+        analyser.getByteFrequencyData(data);
+        const total=ribbonFast.length,count=36,stride=total/count,bins=frequencyBins(total),
+          mid=h*.618,max=h*.3,waveW=w*.618,waveX=(w-waveW)*.5,cell=waveW/count,
+          gap=Math.max(1.5,cell*.3),barW=Math.max(1,cell-gap);
+        for(let i=0;i<total;i++){let sum=0,b=bins[i];for(let q=-2;q<=2;q++)sum+=data[Math.max(0,Math.min(data.length-1,b+q))];const v=Math.pow(sum/5/255,1.08);ribbonFast[i]+=(v-ribbonFast[i])*(v>ribbonFast[i]?.38:.13);ribbonSlow[i]+=(v-ribbonSlow[i])*(v>ribbonSlow[i]?.16:.055)}
+        if(ribbonRevealActive){ribbonReveal=Math.min(1,ribbonReveal+(ribbonReveal<.72?.052:.105));if(ribbonReveal>=1)ribbonRevealActive=false}
+        const top=ctx.createLinearGradient(0,mid-max,0,mid-4),mirror=ctx.createLinearGradient(0,mid+4,0,mid+max*.64);
+        top.addColorStop(0,`rgba(${accent},.012)`);top.addColorStop(.58,`rgba(${accent},.16)`);top.addColorStop(.84,`rgba(${accent},.34)`);top.addColorStop(1,`rgba(${accent},.9)`);
+        mirror.addColorStop(0,`rgba(${accent},.648)`);mirror.addColorStop(.55,`rgba(${accent},.24)`);mirror.addColorStop(1,`rgba(${accent},.025)`);
+        const caps=new Path2D(),mirrorCaps=new Path2D();ctx.save();ctx.globalCompositeOperation="lighter";
+        for(let i=0;i<count;i++){const edge=Math.min(i+1,count-i)/(count*.5);if(edge>ribbonReveal)continue;const source=Math.min(total-1,Math.floor(i*stride)),x=waveX+i*cell+gap*.5,topH=3+ribbonFast[source]*max,bottomH=2+ribbonSlow[source]*max*.62,topY=mid-4-topH,bottomY=mid+4+bottomH;ctx.fillStyle=top;ctx.fillRect(x,topY,barW,topH);ctx.fillStyle=mirror;ctx.fillRect(x,mid+4,barW,bottomH);caps.moveTo(x,topY+.5);caps.lineTo(x+barW,topY+.5);mirrorCaps.moveTo(x,bottomY-.5);mirrorCaps.lineTo(x+barW,bottomY-.5)}
+        ctx.lineWidth=1;ctx.strokeStyle=`rgba(${accent},1)`;ctx.shadowColor=`rgb(${accent})`;ctx.shadowBlur=8.4;ctx.stroke(caps);ctx.globalAlpha=.456;ctx.shadowBlur=4.8;ctx.stroke(mirrorCaps);ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.fillStyle="rgba(255,255,255,.11)";ctx.fillRect(0,mid-1,w,2);let progressX=0,progressWidth=w*visualProgress;if(ribbonEraseActive){const t=Math.min(1,(performance.now()-ribbonEraseStart)/900),eased=1-Math.pow(1-t,3),erased=ribbonEraseFrom*eased;progressX=w*erased;progressWidth=w*Math.max(0,ribbonEraseFrom-erased);if(t>=1){ribbonEraseActive=false;visualProgress=0}}if(progressWidth>.02){ctx.shadowBlur=10;ctx.fillStyle=`rgba(${accent},.828)`;ctx.fillRect(progressX,mid-1.5,progressWidth,3)}ctx.restore();
+      }
       function draw() {
         cancelAnimationFrame(raf);
         const loop = (now) => {
-          if (document.hidden) {
-            raf = requestAnimationFrame(loop);
-            return;
+          if (!visualizationRunning || (!visualEnabled && !visualTransitioning) || document.hidden) {
+            visualizationRunning = false; raf = 0; return;
           }
           resize();
           const w = viewW || canvas.clientWidth,
@@ -4384,7 +4495,8 @@
             ctx.fillRect(0, 0, w, h);
           }
           let energy = 0;
-          if (analyser) {
+          if (visualMode === "ribbon") drawRibbon(w, h, accent);
+          else if (analyser) {
             waveformFade += ((waveformStarted ? 1 : 0) - waveformFade) * 0.035;
             ctx.save();
             let reveal = Math.max(0, Math.min(1, waveformFade)),
@@ -4497,9 +4609,11 @@
             ctx.restore();
           }
           let targetProgress =
-            isFinite(audio.duration) && audio.duration > 0
-              ? Math.max(0, Math.min(1, audio.currentTime / audio.duration))
-              : 0;
+            visualMode === "ribbon" && audio.ended
+              ? 0
+              : isFinite(audio.duration) && audio.duration > 0
+                ? Math.max(0, Math.min(1, audio.currentTime / audio.duration))
+                : 0;
           trackTransition = Math.max(0, trackTransition - 0.018);
           visualProgress +=
             (targetProgress - visualProgress) *
@@ -4516,6 +4630,7 @@
           }
           let pr = base + Math.min(w, h) * 0.034,
             startA = -Math.PI / 2;
+          if (visualMode !== "ribbon") {
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
           ctx.strokeStyle = `rgba(${accent},.656)`;
@@ -4536,20 +4651,30 @@
           }
           if (visualProgress > 0.0015) {
             ctx.save();
-            ctx.lineCap = visualProgress < 0.01 ? "butt" : "round";
+            ctx.lineCap = "butt";
             ctx.beginPath();
             ctx.arc(cx, cy, pr, startA, startA + Math.PI * 2 * visualProgress);
             ctx.stroke();
             ctx.restore();
           }
           ctx.restore();
-          paintParticles(accent);
-          drawSpectrum(now);
+          }
+          if (visualMode !== "ribbon") paintParticles(accent);
           ctx.restore();
           raf = requestAnimationFrame(loop);
         };
+        visualizationRunning = true;
         loop(performance.now());
       }
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          stopVisualization();
+          stopSpectrumLoop();
+        } else {
+          if (visualEnabled) startVisualization();
+          if (spectrumVisible) startSpectrumLoop();
+        }
+      });
       window.addEventListener("resize", () => {
         resizeDirty = true;
         resize(true);
@@ -4830,6 +4955,94 @@
         loadImage(e.target.files[0]);
         e.target.value = "";
       };
+      let visualCollapseToken = 0, visualCollapseTimer = 0,
+        visualCollapseEnd = null;
+      function updateVisualControls() {
+        const player = $("#player"), toggle = $("#visualToggle");
+        if (!player || !toggle) return;
+        player.classList.toggle("visual-collapsed", !visualEnabled);
+        toggle.classList.toggle("on", visualEnabled);
+        toggle.setAttribute("aria-checked", String(visualEnabled));
+        toggle.querySelector(".visual-switch-text").textContent =
+          visualEnabled ? tr("enabled") : tr("disabled");
+        $("#modeRing").classList.toggle("on", visualMode === "ring");
+        $("#modeRibbon").classList.toggle("on", visualMode === "ribbon");
+        $("#fullscreenBtn").disabled = !visualEnabled;
+      }
+      function setVisualizationEnabled(enabled) {
+        const next = !!enabled;
+        if (next === visualEnabled) return;
+        const token = ++visualCollapseToken,
+          visual = document.querySelector(".visual"),
+          canvasEl = $("#canvas"),
+          targetHeight = Math.max(240, Math.min(540, innerHeight * 0.5));
+        clearTimeout(visualCollapseTimer);
+        if (visualCollapseEnd) visual.removeEventListener("transitionend", visualCollapseEnd);
+        visualTransitioning = true;
+        visualEnabled = next;
+        visual.classList.add("visual-toggle-animating");
+        canvasEl.style.height = targetHeight + "px";
+        if (next) {
+          // Same sequence as the 1.3.0 abandoned prototype: establish 0 first,
+          // remove collapsed state, then assign a numeric target on the next frame.
+          visual.style.height = "0px";
+          updateVisualControls();
+          resizeDirty = true;
+          startVisualization();
+          requestAnimationFrame(() => {
+            if (token === visualCollapseToken) visual.style.height = targetHeight + "px";
+          });
+        } else {
+          visual.style.height = visual.getBoundingClientRect().height + "px";
+          updateVisualControls();
+          // visualTransitioning keeps the existing RAF alive until height reaches zero.
+          requestAnimationFrame(() => {
+            if (token === visualCollapseToken) visual.style.height = "0px";
+          });
+        }
+        const finish = (event) => {
+          if (event && (event.target !== visual || event.propertyName !== "height")) return;
+          if (token !== visualCollapseToken) return;
+          clearTimeout(visualCollapseTimer);
+          visual.removeEventListener("transitionend", finish);
+          visualCollapseEnd = null;
+          visualTransitioning = false;
+          visual.classList.remove("visual-toggle-animating");
+          if (visualEnabled) {
+            visual.style.removeProperty("height");
+            canvasEl.style.removeProperty("height");
+            resizeDirty = true;
+            startVisualization();
+          } else {
+            visual.style.removeProperty("height");
+            canvasEl.style.removeProperty("height");
+            stopVisualization();
+          }
+        };
+        visualCollapseEnd = finish;
+        visual.addEventListener("transitionend", finish);
+        visualCollapseTimer = setTimeout(() => finish(), 560);
+        saveState();
+      }
+      $("#visualToggle").onclick = () => setVisualizationEnabled(!visualEnabled);
+      document.querySelectorAll("[data-visual-mode]").forEach((button) => {
+        button.onclick = () => {
+          const mode = button.dataset.visualMode;
+          if (mode === visualMode) return;
+          visualMode = mode; particles.length = 0;
+          if (mode === "ring") {
+            waveformStarted = true; waveformFade = 1;
+          } else if (!ribbonRevealPlayed) {
+            ribbonRevealPlayed = true;
+            ribbonReveal = 0; ribbonRevealActive = true;
+          } else {
+            ribbonReveal = 1; ribbonRevealActive = false;
+          }
+          updateVisualControls(); startVisualization(); saveState();
+        };
+      });
+      updateVisualControls();
+
       function loadImage(file) {
         if (!file || !file.type.startsWith("image/")) {
           toast(tr("pickImage"));
@@ -5018,6 +5231,7 @@
           )
           .slice(0, 6);
         renderColors(cs);
+        dbSet("backgroundPalette", cs).catch(() => {});
       }
       function hueToRgb(h) {
         let s = 0.68,
@@ -5129,6 +5343,7 @@
         renderColors(DEFAULT_PALETTE, { selectFirst: false });
         setAccent(DEFAULT_PALETTE[0]);
         dbDel("background").catch(() => {});
+        dbDel("backgroundPalette").catch(() => {});
         saveState();
         toast(tr("restored"));
       };
@@ -5184,6 +5399,15 @@
               .split(",")
               .map(Number);
             setAccent(ac);
+            const palette = await dbGet("backgroundPalette");
+            if (Array.isArray(palette)) {
+              const validPalette = palette.filter(
+                (c) => Array.isArray(c) && c.length === 3 &&
+                  c.every((v) => Number.isFinite(v) && v >= 0 && v <= 255),
+              );
+              if (validPalette.length)
+                renderColors(validPalette, { selectFirst: false });
+            }
           }
           let files = await dbGet("playlist");
           if (Array.isArray(files) && files.length) {

@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Chroma Audio</title>
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/player.css" />
+    <link rel="stylesheet" href="styles/appearance.css" />
+    <link rel="stylesheet" href="styles/equalizer.css" />
+    <link rel="stylesheet" href="styles/playlist.css" />
+    <link rel="stylesheet" href="styles/spectrum.css" />
+    <link rel="stylesheet" href="styles/responsive.css" />
+  </head>
+  <body>
+    <div class="page-scrollbar hidden" id="pageScrollbar" aria-hidden="true">
+      <i class="page-scroll-thumb" id="pageScrollThumb"></i>
+    </div>
+    <div class="neon-cursor" id="neonCursor"></div>
+    <div class="backdrop" id="backdrop"></div>
+    <div class="veil" id="veil"></div>
+    <div class="shell" id="shell">
+      <header class="top">
+        <button class="text-btn" id="playlistBtn">播放列表</button>
+        <div class="brand">
+          <i class="brand-dot"></i>Chroma <span>/ 声场</span>
+        </div>
+        <div class="grow"></div>
+        <button
+          class="text-btn lang-btn"
+          id="langBtn"
+          type="button"
+          aria-label="Switch language"
+        >
+          EN
+        </button>
+        <button
+          class="icon-btn"
+          id="settingsBtn"
+          title="外观设置"
+          aria-label="外观设置"
+        >
+          <svg class="icon"><use href="#i-settings" /></svg>
+        </button>
+      </header>
+      <main>
+        <section class="player" id="player">
+          <div class="visual">
+            <canvas id="canvas"></canvas>
+            <div class="visual-empty" id="empty">
+              <strong>还没有音频</strong
+              ><span
+                >点击“打开音频”，或将文件拖到此处<br />浏览器支持的格式均可直接播放</span
+              >
+            </div>
+            <div class="drop-note">松开即可载入音频</div>
+            <button
+              class="fullscreen-btn"
+              id="fullscreenBtn"
+              title="沉浸式全屏"
+              aria-label="沉浸式全屏"
+            >
+              <svg class="icon"><use href="#i-fullscreen" /></svg>
+            </button>
+          </div>
+          <div class="meta">
+            <div class="track">
+              <h2 id="trackName">等待载入</h2>
+              <p id="trackInfo">本地文件</p>
+            </div>
+            <span class="time"
+              ><b id="current">0:00</b> / <span id="duration">0:00</span></span
+            >
+          </div>
+          <div class="seek">
+            <input
+              class="range"
+              id="seek"
+              type="range"
+              min="0"
+              max="1000"
+              value="0"
+              aria-label="播放进度"
+            />
+          </div>
+          <div class="controls">
+            <div class="control-left">
+              <button
+                class="icon-btn"
+                id="loop"
+                title="单曲循环"
+                aria-label="单曲循环"
+              >
+                <svg class="icon"><use href="#i-repeat" /></svg></button
+              ><button
+                class="icon-btn"
+                id="listLoop"
+                title="列表循环"
+                aria-label="列表循环"
+              >
+                <svg class="icon"><use href="#i-list-loop" /></svg>
+              </button>
+            </div>
+            <div class="transport">
+              <button
+                class="icon-btn"
+                id="previous"
+                disabled
+                title="上一首"
+                aria-label="上一首"
+              >
+                <svg class="icon"><use href="#i-previous" /></svg></button
+              ><button class="play" id="play" disabled aria-label="播放">
+                <svg class="icon"><use href="#i-play" /></svg></button
+              ><button
+                class="icon-btn"
+                id="next"
+                disabled
+                title="下一首"
+                aria-label="下一首"
+              >
+                <svg class="icon"><use href="#i-next" /></svg>
+              </button>
+            </div>
+            <div class="control-right">
+              <button class="icon-btn" id="mute" title="静音" aria-label="静音">
+                <svg class="icon"><use href="#i-volume" /></svg></button
+              ><input
+                class="volume"
+                id="volume"
+                type="range"
+                min="0"
+                max="1"
+                value="0.8"
+                step="0.01"
+                aria-label="音量"
+              />
+            </div>
+          </div>
+        </section>
+        <section class="spectrum-card" id="spectrumCard">
+          <div class="spectrum-head">
+            <h3>频谱对比</h3>
+            <div class="spectrum-legend">
+              <span><i></i>调整前</span><span class="after"><i></i>调整后</span>
+            </div>
+          </div>
+          <div class="spectrum-stage">
+            <canvas
+              id="spectrumCanvas"
+              aria-label="调整前与调整后的实时频谱"
+            ></canvas>
+            <div class="spectrum-db">
+              <span>+12</span><span>0 dB</span><span>−12</span>
+            </div>
+            <div class="spectrum-empty" id="spectrumEmpty">
+              载入并播放音频后显示频谱
+            </div>
+          </div>
+          <div class="spectrum-axis">
+            <span>31 Hz</span><span>62</span><span>125</span><span>250</span
+            ><span>500</span><span>1k</span><span>2k</span><span>4k</span
+            ><span>8k</span><span>16 kHz</span>
+          </div>
+        </section>
+        <section class="equalizer">
+          <div class="eq-head">
+            <h3>10 段均衡器</h3>
+            <span>−10 至 +10 dB</span
+            ><button
+              class="text-btn eq-toggle on"
+              id="eqToggle"
+              aria-pressed="true"
+            >
+              已开启</button
+            ><button class="text-btn eq-reset" id="eqReset">归零</button>
+          </div>
+          <div class="preamp-row">
+            <b>防失真余量</b
+            ><input
+              id="preamp"
+              type="range"
+              min="-12"
+              max="0"
+              value="-3"
+              step="0.1"
+              aria-label="防失真余量"
+            /><output id="preampValue">-3.0 dB</output>
+          </div>
+          <div class="eq-bands">
+            <label class="eq-band"
+              ><output id="eqv0">0</output
+              ><input
+                class="eq-slider"
+                data-eq="0"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="31 Hz"
+              /><span>31</span></label
+            ><label class="eq-band"
+              ><output id="eqv1">0</output
+              ><input
+                class="eq-slider"
+                data-eq="1"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="62 Hz"
+              /><span>62</span></label
+            ><label class="eq-band"
+              ><output id="eqv2">0</output
+              ><input
+                class="eq-slider"
+                data-eq="2"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="125 Hz"
+              /><span>125</span></label
+            ><label class="eq-band"
+              ><output id="eqv3">0</output
+              ><input
+                class="eq-slider"
+                data-eq="3"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="250 Hz"
+              /><span>250</span></label
+            ><label class="eq-band"
+              ><output id="eqv4">0</output
+              ><input
+                class="eq-slider"
+                data-eq="4"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="500 Hz"
+              /><span>500</span></label
+            ><label class="eq-band"
+              ><output id="eqv5">0</output
+              ><input
+                class="eq-slider"
+                data-eq="5"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="1 kHz"
+              /><span>1k</span></label
+            ><label class="eq-band"
+              ><output id="eqv6">0</output
+              ><input
+                class="eq-slider"
+                data-eq="6"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="2 kHz"
+              /><span>2k</span></label
+            ><label class="eq-band"
+              ><output id="eqv7">0</output
+              ><input
+                class="eq-slider"
+                data-eq="7"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="4 kHz"
+              /><span>4k</span></label
+            ><label class="eq-band"
+              ><output id="eqv8">0</output
+              ><input
+                class="eq-slider"
+                data-eq="8"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="8 kHz"
+              /><span>8k</span></label
+            ><label class="eq-band"
+              ><output id="eqv9">0</output
+              ><input
+                class="eq-slider"
+                data-eq="9"
+                type="range"
+                min="-10"
+                max="10"
+                value="0"
+                step="0.1"
+                aria-label="16 kHz"
+              /><span>16k</span></label
+            >
+          </div>
+        </section>
+        <div class="support">
+          <span
+            ><b>可选格式</b> MP3 · WAV · FLAC · AAC/M4A · OGG/Opus · WebM
+            及更多</span
+          ><span>实际解码能力取决于当前浏览器与系统</span>
+        </div>
+      </main>
+      <footer class="copyright">
+        © 2026 Chroma Audio · Local playback only
+      </footer>
+    </div>
+    <aside
+      class="playlist drawer-left"
+      id="playlistDrawer"
+      aria-hidden="true"
+      inert
+    >
+      <div class="playlist-head">
+        <h3>播放列表</h3>
+        <span id="playlistCount">0 首</span>
+        <div class="grow"></div>
+        <button
+          class="icon-btn playlist-add"
+          id="addTracks"
+          title="添加音频"
+          aria-label="添加音频"
+        >
+          <span aria-hidden="true">+</span></button
+        ><button class="icon-btn" id="closePlaylist" aria-label="关闭播放列表">
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="playlist-body">
+        <div class="playlist-list" id="playlist">
+          <div class="playlist-empty">还没有音频，可一次选择多个文件</div>
+        </div>
+        <div
+          class="playlist-scrollbar hidden"
+          id="playlistScrollbar"
+          aria-hidden="true"
+        >
+          <i class="playlist-scroll-thumb" id="playlistScrollThumb"></i>
+        </div>
+      </div>
+    </aside>
+    <aside class="drawer" id="drawer" aria-hidden="true" inert>
+      <div class="drawer-head">
+        <h2>外观设置</h2>
+        <div class="grow"></div>
+        <button class="icon-btn" id="closeDrawer" aria-label="关闭">
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="section">
+        <h3>背景照片</h3>
+        <p>图片只在本地读取。系统会提取颜色作为界面强调色。</p>
+        <button class="upload-bg" id="bgPick">选择或拖入一张图片</button>
+        <div class="setting-row">
+          <label for="darkness">背景遮罩</label
+          ><input
+            id="darkness"
+            type="range"
+            min="0.2"
+            max="0.9"
+            step="0.01"
+            value="0.58"
+          />
+        </div>
+        <div style="margin-top: 15px">
+          <button class="text-btn" id="resetBg">恢复默认</button>
+        </div>
+      </div>
+      <div class="section visual-settings">
+        <h3 id="visualSettingTitle">可视化</h3>
+        <p id="visualSettingDesc">折叠后停止实时画布渲染，播放与切歌不受影响。</p>
+        <div class="setting-row visual-toggle-row">
+          <label for="visualToggle" id="visualToggleLabel">显示可视化区域</label>
+          <button class="visual-switch on" id="visualToggle" type="button" role="switch" aria-checked="true">
+            <span class="visual-switch-text">开启</span><i aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="visual-mode-picker" role="group" aria-label="可视化样式">
+          <button class="text-btn on" id="modeRing" type="button" data-visual-mode="ring">环形</button>
+          <button class="text-btn" id="modeRibbon" type="button" data-visual-mode="ribbon">电平带</button>
+        </div>
+      </div>
+      <div class="section">
+        <h3>界面强调色</h3>
+        <p>
+          上传图片后可选择从图片中提取的色彩；没有背景时也可以直接从色阶选择。
+        </p>
+        <div class="manual-color">
+          <small>手动色阶</small
+          ><button
+            class="color-scale"
+            id="colorScale"
+            type="button"
+            aria-label="选择界面强调色"
+          >
+            <i></i>
+          </button>
+        </div>
+        <div class="swatches" id="swatches"></div>
+      </div>
+    </aside>
+    <div class="drawer-mask" id="mask"></div>
+    <div class="crop-modal" id="cropModal">
+      <div class="crop-stage" id="cropStage">
+        <img id="cropImage" alt="背景裁剪预览" draggable="false" />
+      </div>
+      <div class="crop-frame"><i></i><i></i><i></i><i></i></div>
+      <div class="crop-controls">
+        <p>
+          <b>拖拽</b>调整位置 ·
+          <b>滚轮或滑块</b>缩放<br />取景范围会按当前窗口比例输出，图片不会上传
+        </p>
+        <div class="crop-zoom">
+          <span>−</span
+          ><input id="cropZoom" type="range" min="0" max="100" value="0" /><span
+            >＋</span
+          >
+        </div>
+        <button class="text-btn" id="cancelCrop">取消</button
+        ><button class="primary" id="applyCrop">应用背景</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <input
+      type="file"
+      id="audioInput"
+      accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.oga,.opus,.webm,.aiff,.aif,.caf"
+      multiple
+      hidden
+    /><input type="file" id="imageInput" accept="image/*" hidden /><audio
+      id="audio"
+      preload="metadata"
+    ></audio>
+    <svg width="0" height="0" style="position: absolute">
+      <defs>
+        <symbol id="i-play" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z" />
+        </symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24">
+          <path d="M7 5h4v14H7zm6 0h4v14h-4z" />
+        </symbol>
+        <symbol id="i-volume" viewBox="0 0 24 24">
+          <path d="M5 9v6h4l5 4V5L9 9H5zm12 1a3 3 0 010 4m2-6a6 6 0 010 8" />
+        </symbol>
+        <symbol id="i-mute" viewBox="0 0 24 24">
+          <path d="M5 9v6h4l5 4V5L9 9H5zm12 1 5 5m0-5-5 5" />
+        </symbol>
+        <symbol id="i-repeat" viewBox="0 0 24 24">
+          <path
+            d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 01-3 3H3"
+          />
+        </symbol>
+        <symbol id="i-list-loop" viewBox="0 0 24 24">
+          <path
+            d="M17 2l4 4-4 4M5 8V7a3 3 0 013-3h13M7 22l-4-4 4-4m12 2v1a3 3 0 01-3 3H3"
+          />
+        </symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3" />
+          <path
+            d="M19.4 15a1.7 1.7 0 00.34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 .6 1.7 1.7 0 00-.4 1.1V21H9.6v-.09A1.7 1.7 0 008.5 19.4a1.7 1.7 0 00-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-.6-1 1.7 1.7 0 00-1.1-.4H3V9.6h.09A1.7 1.7 0 004.6 8.5a1.7 1.7 0 00-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-.6 1.7 1.7 0 00.4-1.1V3h4v.09A1.7 1.7 0 0015.5 4.6a1.7 1.7 0 001.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0019.4 9c.14.38.35.72.6 1 .28.3.66.47 1.1.5h.1v4h-.09A1.7 1.7 0 0019.4 15z"
+          />
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </symbol>
+        <symbol id="i-previous" viewBox="0 0 24 24">
+          <path d="M6 5v14M18 6l-9 6 9 6z" />
+        </symbol>
+        <symbol id="i-next" viewBox="0 0 24 24">
+          <path d="M18 5v14M6 6l9 6-9 6z" />
+        </symbol>
+        <symbol id="i-fullscreen" viewBox="0 0 24 24">
+          <path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5" />
+        </symbol>
+        <symbol id="i-fullscreen-exit" viewBox="0 0 24 24">
+          <path d="M3 8h5V3m13 5h-5V3M3 16h5v5m13-5h-5v5" />
+        </symbol>
+      </defs>
+    </svg>
+    <script src="scripts/core.js"></script>
+    <script src="scripts/audio-analysis.js"></script>
+    <script src="scripts/playlist.js"></script>
+    <script src="scripts/player.js"></script>
+    <script src="scripts/interface.js"></script>
+    <script src="scripts/appearance.js"></script>
+  </body>
+</html>
