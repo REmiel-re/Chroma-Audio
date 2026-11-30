@@ -263,7 +263,7 @@
             rgba(0, 0, 0, var(--veil))
           ),
           radial-gradient(
-            circle at 50% 50%,
+            circle at var(--ring-x, 50%) 50%,
             rgba(var(--accent-rgb), 0.1),
             rgba(7, 8, 7, 0.18) 48%,
             rgba(7, 8, 7, 0.4)
@@ -1860,6 +1860,179 @@
       .playlist-drag-ghost .remove-track {
         display: none !important;
       }
+      /* ------------------------------------------------------------
+         lyrics.css — 歌词叠层与设置行（Preview1 实验版，纯新增）
+         不改任何既有选择器，只在 .visual 内叠加一层。
+         布局：画框底部右对齐的三行滚动窗口（上/中/下）。
+         ------------------------------------------------------------ */
+      .visual .lyrics-layer {
+        --lyr-row: 34px;
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 16px;
+        z-index: 1;
+        height: calc(var(--lyr-row) * 3);
+        padding: 0 74px 0 48px;
+        overflow: hidden;
+        contain: layout paint style;
+        pointer-events: none;
+        -webkit-mask-image: linear-gradient(
+          to bottom,
+          transparent 0%,
+          #000 16%,
+          #000 84%,
+          transparent 100%
+        );
+        mask-image: linear-gradient(
+          to bottom,
+          transparent 0%,
+          #000 16%,
+          #000 84%,
+          transparent 100%
+        );
+        transition: opacity 0.32s ease, visibility 0.32s;
+      }
+      .visual .lyrics-layer.off {
+        opacity: 0;
+        visibility: hidden;
+      }
+      .lyrics-track {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform;
+      }
+      .lyrics-row {
+        height: var(--lyr-row);
+        max-width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        white-space: nowrap;
+        font-size: clamp(11px, 1.3vh + 2px, 14px);
+        font-weight: 500;
+        letter-spacing: 0.012em;
+        line-height: 1.1;
+        color: rgba(210, 226, 246, 0.5);
+        text-shadow:
+          0 2px 12px rgba(0, 0, 0, 0.78),
+          0 0 22px rgba(0, 0, 0, 0.5);
+        transition:
+          font-size 0.32s ease,
+          color 0.32s ease,
+          opacity 0.32s ease;
+      }
+      .lyrics-row.on {
+        font-size: clamp(15px, 2.1vh + 4px, 21px);
+        font-weight: 660;
+        color: rgba(246, 250, 255, 0.98);
+      }
+
+      /* 全屏时放大 */
+      .visual:fullscreen .lyrics-layer {
+        --lyr-row: 46px;
+        padding-right: 96px;
+        bottom: 28px;
+      }
+      .visual:fullscreen .lyrics-row {
+        font-size: clamp(14px, 1.8vh, 19px);
+      }
+      .visual:fullscreen .lyrics-row.on {
+        font-size: clamp(20px, 3.2vh, 32px);
+      }
+
+      /* 环形模式 + 宽窗口：歌词挪到右半边、垂直居中，给左移的环让位 */
+      @media (min-width: 901px) {
+        .visual.ring-mode .lyrics-layer {
+          left: auto;
+          right: 0;
+          top: 50%;
+          bottom: auto;
+          width: 50%;
+          transform: translateY(-50%);
+          padding: 0 74px 0 24px;
+        }
+      }
+
+      /* 抽屉里的歌词工具行 */
+      .lyrics-tools {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .lyrics-status {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.42);
+        letter-spacing: 0.01em;
+      }
+      .lyrics-status.warn {
+        color: rgba(255, 196, 120, 0.92);
+      }
+      #removeLyrics:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      /* ------------------------------------------------------------
+         设置抽屉的滚动条（复刻主界面 .page-scrollbar）
+         ------------------------------------------------------------ */
+      .drawer {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .drawer::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+      .drawer-scrollbar {
+        position: fixed;
+        z-index: 12;
+        right: 3px;
+        top: 5px;
+        bottom: 5px;
+        width: 7px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+      .drawer-scrollbar.visible,
+      .drawer-scrollbar.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .drawer-scrollbar.hidden {
+        display: none;
+      }
+      .drawer-scroll-thumb {
+        position: absolute;
+        left: 1px;
+        right: 1px;
+        top: 0;
+        min-height: 32px;
+        border-radius: 999px;
+        background: rgba(var(--accent-rgb), 0.46);
+        box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.14);
+        transition:
+          background 0.18s ease,
+          box-shadow 0.18s ease;
+      }
+      .drawer-scrollbar:hover .drawer-scroll-thumb,
+      .drawer-scrollbar.active .drawer-scroll-thumb {
+        background: rgba(var(--accent-rgb), 0.76);
+        box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.3);
+      }
+
+      @media (max-width: 640px) {
+        .visual .lyrics-layer {
+          --lyr-row: 30px;
+          padding: 0 58px 0 28px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1904,6 +2077,9 @@
               >
             </div>
             <div class="drop-note">松开即可载入音频</div>
+            <div class="lyrics-layer off" id="lyricsLayer" aria-live="polite">
+              <div class="lyrics-track" id="lyricsTrack"></div>
+            </div>
             <button
               class="fullscreen-btn"
               id="fullscreenBtn"
@@ -2169,7 +2345,7 @@
         </div>
       </main>
       <footer class="copyright">
-        © 2026 Chroma Audio · Local playback only
+        © 2026 Chroma Audio
       </footer>
     </div>
     <aside
@@ -2246,6 +2422,17 @@
           <button class="text-btn on" id="modeRing" type="button" data-visual-mode="ring">环形</button>
           <button class="text-btn" id="modeRibbon" type="button" data-visual-mode="ribbon">电平带</button>
         </div>
+        <div class="setting-row lyrics-toggle-row">
+          <label for="lyricsToggle" id="lyricsToggleLabel">显示歌词</label>
+          <button class="visual-switch on" id="lyricsToggle" type="button" role="switch" aria-checked="true">
+            <span class="visual-switch-text">开启</span><i aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="lyrics-tools">
+          <button class="text-btn" id="bindLyrics" type="button">绑定歌词…</button>
+          <button class="text-btn" id="removeLyrics" type="button" disabled>删除歌词</button>
+          <span class="lyrics-status" id="lyricsStatus">未绑定</span>
+        </div>
       </div>
       <div class="section">
         <h3>界面强调色</h3>
@@ -2266,6 +2453,9 @@
         <div class="swatches" id="swatches"></div>
       </div>
     </aside>
+    <div class="drawer-scrollbar hidden" id="drawerScrollbar" aria-hidden="true">
+      <i class="drawer-scroll-thumb" id="drawerScrollThumb"></i>
+    </div>
     <div class="drawer-mask" id="mask"></div>
     <div class="crop-modal" id="cropModal">
       <div class="crop-stage" id="cropStage">
@@ -2294,7 +2484,12 @@
       accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.oga,.opus,.webm,.aiff,.aif,.caf"
       multiple
       hidden
-    /><input type="file" id="imageInput" accept="image/*" hidden /><audio
+    /><input type="file" id="imageInput" accept="image/*" hidden /><input
+      type="file"
+      id="lyricsInput"
+      accept=".lrc,.txt,text/plain"
+      hidden
+    /><audio
       id="audio"
       preload="metadata"
     ></audio>
@@ -3241,8 +3436,11 @@
         );
       }
       function addFiles(files) {
-        let valid = [...files].filter(isAudio);
+        const incoming = [...files];
+        if (window.Lyrics) Lyrics.collectFiles(incoming);
+        let valid = incoming.filter(isAudio);
         if (!valid.length) {
+          if (window.Lyrics && Lyrics.acceptDropped(incoming)) return;
           toast(tr("noAudioFound"));
           return;
         }
@@ -3664,7 +3862,10 @@
         if (!gapSwitching) clearGapless();
         let was = i === currentTrack,
           wasBefore = i < currentTrack;
+        let gone = tracks[i];
         tracks.splice(i, 1);
+        // 删曲目顺手清掉它的歌词存档；同一文件还有别的条目在用就保留
+        if (window.Lyrics) Lyrics.dropTrack(gone);
         if (!tracks.length) {
           audio.pause();
           audio.removeAttribute("src");
@@ -3677,6 +3878,8 @@
           $("#empty").classList.remove("hidden");
           document.querySelector(".visual").classList.remove("ready");
           visualFade = 0;
+          // 列表空了就没有“当前曲目”，歌词也要跟着清掉
+          if (window.Lyrics) Lyrics.onTrackChange(null);
         } else if (was) selectTrack(Math.min(i, tracks.length - 1));
         else {
           if (wasBefore) currentTrack--;
@@ -3697,6 +3900,7 @@
         let t = tracks[index],
           file = t.file,
           m = t.meta || {};
+        if (window.Lyrics) Lyrics.onTrackChange(t);
         if (audioURL) URL.revokeObjectURL(audioURL);
         audioURL = URL.createObjectURL(file);
         audio.src = audioURL;
@@ -4469,7 +4673,7 @@
           resize();
           const w = viewW || canvas.clientWidth,
             h = viewH || canvas.clientHeight,
-            cx = w / 2,
+            cx = w * (window.__ringCx ? window.__ringCx() : 0.5),
             cy = h * 0.49,
             accent = getComputedStyle(document.documentElement)
               .getPropertyValue("--accent-rgb")
@@ -5443,6 +5647,952 @@
         if (audioURL) URL.revokeObjectURL(audioURL);
         if (bgURL) URL.revokeObjectURL(bgURL);
       });
+      /* ------------------------------------------------------------------
+         lyrics.js — 歌词叠层（Preview1 实验版）
+         设计原则：只新增文件 + 极少的挂点，不改动原有逻辑。
+         做法：一条纵向滚动的歌词轨道，窗口只露出三行（上/中下），
+         当前行滚到中间并放大高亮，切行时整条轨道平滑上移。
+         对外 API（挂在 window.Lyrics 上）：
+           collectFiles(files)  收集拖入的 .lrc/.txt（按严格同名配对）
+           acceptDropped(files) 只拖了歌词时，按严格同名匹配当前曲目
+           onTrackChange(track) 切歌时调用
+           forceTime(t)         调试用：立刻按 t 秒渲染
+           removeForCurrent()   删除当前曲目的歌词记录
+         ------------------------------------------------------------------ */
+      const Lyrics = (() => {
+        const LS_ENABLED = "chroma-lyrics-enabled-v1";
+        const LS_STORE = "chroma-lyrics-store-v1";
+
+        const state = {
+          enabled: localStorage.getItem(LS_ENABLED) !== "0",
+          entries: [],
+          meta: {},
+          encoding: "",
+          source: "",
+          key: "",
+          idx: -2,
+          offset: 0,
+        };
+
+        const sidecars = new Map(); // 小写基名 -> File
+        let store = {};
+        try { store = JSON.parse(localStorage.getItem(LS_STORE) || "{}"); } catch { store = {}; }
+
+        let dom = null;
+        let rows = [];
+        let track = null;
+        let rafId = 0;
+        let lastRender = 0;
+
+        /* ---------- 文案（跟随页面语言，不碰原 I18N 表） ---------- */
+        const STR = {
+          zh: {
+            showLyrics: "显示歌词",
+            bind: "绑定歌词…",
+            remove: "删除歌词",
+            unbound: "未绑定",
+            sidecar: "同名歌词",
+            bound: "已绑定",
+            noTimeline: "这份文件里没有时间轴",
+            noMatch: "未找到匹配的单曲",
+            boundToast: "已绑定歌词",
+            removed: "已删除本首歌词",
+            readFail: "读取歌词文件失败",
+            trim: "歌词库已满，已清理旧歌词",
+            full: "歌词库已满，本次未保存",
+            tOK: "时长吻合",
+            tShort: "短 {n}",
+            tLong: "长 {n}",
+            tBeyond: "{n} 句越界",
+            tShortToast: "歌词比音频短 {n}",
+            tLongToast: "歌词比音频长 {n}",
+            tBeyondToast: "有 {n} 句超出音频长度",
+          },
+          en: {
+            showLyrics: "Show lyrics",
+            bind: "Bind lyrics…",
+            remove: "Remove lyrics",
+            unbound: "Not bound",
+            sidecar: "Same-name file",
+            bound: "Bound",
+            noTimeline: "No timeline in this file",
+            noMatch: "No matching track",
+            boundToast: "Lyrics bound",
+            removed: "Lyrics removed",
+            readFail: "Could not read the file",
+            trim: "Lyrics storage full — old entries cleared",
+            full: "Lyrics storage full — not saved",
+            tOK: "duration ok",
+            tShort: "short {n}",
+            tLong: "long {n}",
+            tBeyond: "{n} lines out",
+            tShortToast: "lyrics end {n} before the audio",
+            tLongToast: "lyrics run {n} past the audio",
+            tBeyondToast: "{n} lines past the audio end",
+          },
+        };
+
+        function langKey() {
+          return document.documentElement.lang === "en" ? "en" : "zh";
+        }
+        function L(key) {
+          return (STR[langKey()] || STR.zh)[key] || key;
+        }
+        // 校验这份歌词和当前音频对不对得上：只看时间轴长度与越界句数。
+        // 判定宁可宽松——很多 lrc 本来就比音频短（尾奏没歌词），不能当错误。
+        function verify() {
+          const out = { level: "ok", notes: [], end: 0, dur: 0 };
+          const list = state.entries;
+          if (!list.length) return out;
+          const off = state.offset || 0;
+          const a = document.getElementById("audio");
+          const dur = a && isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+          out.end = (list[list.length - 1].t - off) / 1000;
+          out.dur = dur;
+          if (!dur) return out;
+          let beyond = 0;
+          for (const e of list) if ((e.t - off) / 1000 > dur + 2) beyond++;
+          if (out.end > dur + 3) {
+            out.notes.push({ key: "tLong", arg: fmtSec(out.end - dur) });
+          } else if (dur - out.end > Math.max(15, dur * 0.08)) {
+            out.notes.push({ key: "tShort", arg: fmtSec(dur - out.end) });
+          }
+          if (beyond) out.notes.push({ key: "tBeyond", arg: beyond });
+          if (out.notes.length) out.level = "warn";
+          return out;
+        }
+
+        function fmtSec(s) {
+          return `${(Math.round(s * 10) / 10).toFixed(1)}s`;
+        }
+
+        // 状态行里的简短校验标记；完整句子留给 title 提示与 toast
+        function verifyMark(v) {
+          if (!v.dur) return "";
+          if (v.level === "ok") return L("tOK");
+          const n = v.notes[0];
+          return "⚠ " + L(n.key).replace("{n}", n.arg);
+        }
+
+        function verifyToast(v) {
+          return v.notes.map((n) => L(n.key.replace("tShort", "tShortToast").replace("tLong", "tLongToast").replace("tBeyond", "tBeyondToast")).replace("{n}", n.arg)).join("，");
+        }
+
+        function statusText() {
+          if (!state.entries.length) return L("unbound");
+          const base = `${state.source === "sidecar" ? L("sidecar") : L("bound")} · ${state.encoding}`;
+          const mark = verifyMark(verify());
+          return mark ? `${base} · ${mark}` : base;
+        }
+        // 语言切换时把歌词区自己那几处文案刷一遍
+        function localize() {
+          const setText = (id, text) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = text;
+          };
+          setText("lyricsToggleLabel", L("showLyrics"));
+          setText("bindLyrics", L("bind"));
+          setText("removeLyrics", L("remove"));
+          syncSwitch();
+          setStatus(statusText());
+        }
+
+        /* ---------- 编码与解析 ---------- */
+        function decodeBuffer(buffer) {
+          const b = new Uint8Array(buffer);
+          if (b[0] === 0xff && b[1] === 0xfe) return { text: new TextDecoder("utf-16le").decode(b), encoding: "utf-16le" };
+          if (b[0] === 0xfe && b[1] === 0xff) return { text: new TextDecoder("utf-16be").decode(b), encoding: "utf-16be" };
+          const body = b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf ? b.subarray(3) : b;
+          try { return { text: new TextDecoder("utf-8", { fatal: true }).decode(body), encoding: "utf-8" }; }
+          catch { return { text: new TextDecoder("gb18030").decode(b), encoding: "gb18030" }; }
+        }
+
+        const TIME_RE = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+        const toMs = (m, s, f) =>
+          (+m * 60 + +s) * 1000 + (f == null ? 0 : f.length === 3 ? +f : f.length === 2 ? +f * 10 : +f * 100);
+
+        function parseLrc(text) {
+          const meta = {};
+          const entries = [];
+          for (const rawLine of text.split(/\r\n|\r|\n/)) {
+            const line = rawLine.trim();
+            if (!line) continue;
+            const mm = line.match(/^\[([a-zA-Z#]+):(.*)\]$/);
+            if (mm && !/^\d/.test(mm[1])) { meta[mm[1].toLowerCase()] = mm[2]; continue; }
+            const times = [...line.matchAll(TIME_RE)].map((x) => toMs(x[1], x[2], x[3]));
+            if (!times.length) continue;
+            const body = line.replace(TIME_RE, "").trim();
+            if (!body) continue;
+            for (const t of times) entries.push({ t, text: body });
+          }
+          entries.sort((a, b) => a.t - b.t);
+          // 同时间戳的两行：第二行当译文，并进同一行显示
+          for (let i = 0; i < entries.length; i++) {
+            const next = entries[i + 1];
+            if (next && next.t === entries[i].t) { entries[i].text = entries[i].text + "\n" + next.text; }
+          }
+          return { meta, entries: dedupe(entries), text };
+        }
+
+        function dedupe(entries) {
+          const out = [];
+          for (const e of entries) {
+            const prev = out[out.length - 1];
+            if (prev && prev.t === e.t) continue;
+            out.push(e);
+          }
+          return out;
+        }
+
+        function fingerprint(file) {
+          return `${file.name}|${file.size}|${file.lastModified || 0}`;
+        }
+
+        function baseName(name) {
+          return name.replace(/\.[^.]+$/, "").toLowerCase();
+        }
+
+        const asOneLine = (entry) => (entry ? String(entry.text).replace(/\s*\n\s*/g, "　") : "");
+
+        /* ---------- DOM ---------- */
+        function ensureDom() {
+          if (dom) return dom;
+          const layer = document.getElementById("lyricsLayer");
+          const trackEl = document.getElementById("lyricsTrack");
+          if (!layer || !trackEl) return null;
+          dom = { layer, trackEl };
+          return dom;
+        }
+
+        // 建轨道：上下各留一个空行，让当前行始终停在窗口中间
+        function buildTrack() {
+          const d = ensureDom();
+          if (!d) return;
+          d.trackEl.textContent = "";
+          rows = [];
+          const spacer = () => {
+            const el = document.createElement("div");
+            el.className = "lyrics-row spacer";
+            d.trackEl.appendChild(el);
+          };
+          spacer();
+          for (const e of state.entries) {
+            const el = document.createElement("div");
+            el.className = "lyrics-row";
+            el.textContent = asOneLine(e);
+            d.trackEl.appendChild(el);
+            rows.push(el);
+          }
+          spacer();
+          d.trackEl.style.transform = "translateY(0px)";
+          state.idx = -2;
+          refitAll();
+        }
+
+        function rowHeight() {
+          return rows.length ? rows[0].offsetHeight || 0 : 0;
+        }
+
+        // 右对齐 + nowrap 的文字只会向左边溢出，scrollWidth 抓不到，
+        // 用 Range 量文字本身的实际渲染宽度。
+        function textWidth(el) {
+          try {
+            const r = document.createRange();
+            r.selectNodeContents(el);
+            return r.getBoundingClientRect().width;
+          } catch (e) {
+            return el.scrollWidth;
+          }
+        }
+
+        // 当前行万一比可用宽度还长（窄窗口 / 超长句），按需缩到放得下，
+        // 下限 12px；行高由 CSS 固定，改字号不会影响整列位移。
+        function fitRow(el) {
+          if (!el) return;
+          const d = ensureDom();
+          const avail = d && d.trackEl.clientWidth;
+          // 量之前先关掉字号过渡：否则量到的是过渡起点的宽度（14px），
+          // 等过渡跑完文字又长到 21px，左边照样被裁掉。
+          const prev = el.style.transition;
+          el.style.transition = "none";
+          el.style.fontSize = "";
+          if (!avail) { el.style.transition = prev; return; }
+          void el.offsetWidth;
+          if (textWidth(el) <= avail + 1) {
+            el.style.transition = prev;
+            return;
+          }
+          let lo = 12;
+          let hi = parseFloat(getComputedStyle(el).fontSize) || 14;
+          let best = lo;
+          el.style.fontSize = lo + "px";
+          if (textWidth(el) <= avail + 1) {
+            for (let n = 0; n < 8; n++) {
+              const mid = (lo + hi) / 2;
+              el.style.fontSize = mid + "px";
+              if (textWidth(el) <= avail + 1) { best = mid; lo = mid; }
+              else hi = mid;
+            }
+          }
+          el.style.fontSize = Math.round(best * 2) / 2 + "px";
+          void el.offsetWidth;
+          el.style.transition = prev;
+        }
+
+        let activeRow = null;
+
+        // 整列过一遍：非当前行按基础字号量，超宽的也缩一档，
+        // 否则长句轮到当“上一句/下一句”时还是会被左边裁掉。
+        function refitAll() {
+          for (const el of rows) fitRow(el);
+        }
+
+        function setActive(i) {
+          const prev = activeRow;
+          for (const el of rows) {
+            el.classList.remove("on");
+            el.style.fontSize = "";
+          }
+          activeRow = rows[i] || null;
+          if (!activeRow) return;
+          activeRow.classList.add("on");
+          // 上一句退回基础字号后可能又超宽，重新量一次
+          if (prev && prev !== activeRow) fitRow(prev);
+          fitRow(activeRow);
+        }
+
+        function moveTo(i) {
+          const d = ensureDom();
+          if (!d) return;
+          if (i < 0) { d.trackEl.style.transform = "translateY(0px)"; return; }
+          d.trackEl.style.transform = `translateY(${-i * rowHeight()}px)`;
+        }
+
+        // 行高会随窗口尺寸/全屏变化（--lyr-row 34 → 46），
+        // 此时当前行索引没变，必须按新行高重算位移，否则高亮会错位。
+        function relayout(instant) {
+          const d = ensureDom();
+          if (!d) return;
+          const i = state.idx >= 0 ? state.idx : -1;
+          if (instant) {
+            const prev = d.trackEl.style.transition;
+            d.trackEl.style.transition = "none";
+            moveTo(i);
+            void d.trackEl.offsetHeight;
+            d.trackEl.style.transition = prev;
+          } else {
+            moveTo(i);
+          }
+          // 行高/可用宽度变了，整列重新量一遍字号
+          refitAll();
+        }
+
+        function setStatus(text) {
+          const el = document.getElementById("lyricsStatus");
+          const v = verify();
+          if (el) {
+            el.textContent = text;
+            el.title = v.level === "warn" ? verifyToast(v) : "";
+            el.classList.toggle("warn", v.level === "warn");
+          }
+          const del = document.getElementById("removeLyrics");
+          if (del) del.disabled = !state.entries.length;
+        }
+
+        /* ---------- 歌词载入 ---------- */
+        function applyLoaded({ text, encoding }, source, key) {
+          const parsed = parseLrc(text);
+          // 手动绑定了一份没有时间轴的文本（空文件 / 纯文本歌词）：
+          // 一律拒收并提示——不管当前有没有旧歌词，用户都得知道为什么没生效。
+          if (!parsed.entries.length && source === "manual") {
+            toast(L("noTimeline"));
+            return false;
+          }
+          // 同名旁挂的文件没有时间轴时静默跳过（切歌时不宜连环弹提示）
+          if (!parsed.entries.length && source === "sidecar" && !state.entries.length) {
+            setStatus(statusText());
+            return false;
+          }
+          state.entries = parsed.entries;
+          state.meta = parsed.meta;
+          state.encoding = encoding;
+          state.source = source;
+          state.key = key || "";
+          state.offset = parsed.meta.offset ? +parsed.meta.offset : 0;
+          buildTrack();
+          // 只有解析出内容才写存档，避免空文件覆盖掉已有歌词
+          let savedAs = "ok";
+          if (key && parsed.entries.length) {
+            store[key] = { text, encoding, source, savedAt: Date.now() };
+            savedAs = saveStore(key);
+          }
+          setStatus(statusText());
+          if (source === "manual") {
+            // 成功提示统一放在这里：解析真过了才报“已绑定”，不会先成功后失败
+            const v = verify();
+            let msg = v.level === "warn" ? `${L("boundToast")} ⚠ ${verifyToast(v)}` : L("boundToast");
+            if (savedAs === "trimmed") msg += ` · ${L("trim")}`;
+            else if (savedAs === "fail") msg += ` · ${L("full")}`;
+            toast(msg);
+          }
+          if (state.entries.length && !state.enabled) setEnabled(true);
+          // 换绑后直接落到当前句，不要从第一句滚过去
+          if (state.entries.length) syncNow();
+          return true;
+        }
+
+        // 存档只增不减迟早撑爆 5MB 配额，这里加软上限：按首数 + 字符数双重约束，
+        // 超了就按保存时间从旧到新丢，正在保存的这一首永不丢。
+        const STORE_MAX_ITEMS = 200;
+        const STORE_MAX_CHARS = 1800000;
+
+        function storeChars() {
+          let n = 0;
+          for (const k in store) n += (store[k] && store[k].text ? store[k].text.length : 0);
+          return n;
+        }
+
+        function oldestFirst(keepKey) {
+          return Object.keys(store)
+            .filter((k) => k !== keepKey)
+            .sort((a, b) => (store[a].savedAt || 0) - (store[b].savedAt || 0));
+        }
+
+        function pruneStore(keepKey) {
+          let chars = storeChars();
+          if (Object.keys(store).length <= STORE_MAX_ITEMS && chars <= STORE_MAX_CHARS) return;
+          for (const k of oldestFirst(keepKey)) {
+            if (Object.keys(store).length <= STORE_MAX_ITEMS && chars <= STORE_MAX_CHARS) break;
+            chars -= store[k] && store[k].text ? store[k].text.length : 0;
+            delete store[k];
+          }
+        }
+
+        function persist() {
+          localStorage.setItem(LS_STORE, JSON.stringify(store));
+        }
+
+        // 返回值给调用方决定怎么提示：ok / trimmed（丢了些旧歌词才存下）/ fail（没存下）
+        function saveStore(keepKey) {
+          pruneStore(keepKey);
+          try {
+            persist();
+            return "ok";
+          } catch (e) {
+            // 配额还是不够（别的键占着地方 / 单首就超）——继续从旧的丢，丢到存下为止
+            for (const k of oldestFirst(keepKey)) {
+              delete store[k];
+              try {
+                persist();
+                return "trimmed";
+              } catch (_) {}
+            }
+            return "fail";
+          }
+        }
+
+        // 曲目被删掉时清掉它的歌词存档；同一文件还被别的曲目引用就保留。
+        function dropTrack(t) {
+          const key = t && t.file ? fingerprint(t.file) : "";
+          if (!key || !store[key]) return;
+          if (typeof tracks !== "undefined" && Array.isArray(tracks)) {
+            const still = tracks.some(
+              (x) => x && x !== t && x.file && fingerprint(x.file) === key
+            );
+            if (still) return;
+          }
+          delete store[key];
+          saveStore();
+        }
+
+        function clearLyrics() {
+          state.entries = [];
+          state.meta = {};
+          state.encoding = "";
+          state.source = "";
+          state.key = "";
+          state.idx = -2;
+          buildTrack();
+          setStatus(statusText());
+        }
+
+        // 返回是否真的绑上了：调用方据此决定要不要提示成功，
+        // 读文件失败 / 解析失败的提示都在这里统一出，避免“先成功后失败”。
+        async function loadFile(file, source, key) {
+          try {
+            const buffer = await file.arrayBuffer();
+            const decoded = decodeBuffer(buffer);
+            return applyLoaded({ ...decoded }, source, key || fingerprint(file));
+          } catch (e) {
+            toast(L("readFail"));
+            return false;
+          }
+        }
+
+        function onTrackChange(next) {
+          track = next;
+          if (!track || !track.file) { clearLyrics(); return; }
+          const key = fingerprint(track.file);
+          const saved = store[key];
+          const sidecar = sidecars.get(baseName(track.file.name));
+          if (saved) {
+            const parsed = parseLrc(saved.text);
+            state.entries = parsed.entries;
+            state.meta = parsed.meta;
+            state.encoding = saved.encoding;
+            state.source = saved.source || "manual";
+            state.key = key;
+            state.offset = parsed.meta.offset ? +parsed.meta.offset : 0;
+            buildTrack();
+            setStatus(statusText());
+            // 切歌后直接落到新歌的当前句，不从旧位置滑过去
+            syncNow();
+            return;
+          }
+          if (sidecar) { loadFile(sidecar, "sidecar", key); return; }
+          clearLyrics();
+        }
+
+        /* ---------- 渲染 ---------- */
+        function now() {
+          const audio = document.getElementById("audio");
+          return audio ? audio.currentTime || 0 : 0;
+        }
+
+        function findIndex(t) {
+          const list = state.entries;
+          let lo = 0, hi = list.length - 1, ans = -1;
+          while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if (list[mid].t / 1000 - state.offset / 1000 <= t) { ans = mid; lo = mid + 1; }
+            else hi = mid - 1;
+          }
+          return ans;
+        }
+
+        // 立刻同步到“此刻该显示的那一句”，且不要滑动动画：
+        // 开关重开、换绑、切歌之后都靠它直接落到正确位置，
+        // 否则轨道会从开头一路滚过去。
+        function syncNow() {
+          if (!state.enabled) return;
+          const i = state.entries.length ? findIndex(now()) : -1;
+          state.idx = i;
+          setActive(i);
+          relayout(true);
+        }
+
+        function render(t) {
+          // 关掉歌词时保持原位不动（叠层本来就隐藏了），
+          // 重开时由 syncNow() 直接跳到位，避免“先滚回开头再滚回来”。
+          if (!state.enabled) return;
+          if (!state.enabled || !state.entries.length) {
+            if (state.idx !== -1) { state.idx = -1; setActive(-1); moveTo(-1); }
+            return;
+          }
+          const i = findIndex(t);
+          if (i < 0) {
+            if (state.idx !== -1) { state.idx = -1; setActive(-1); moveTo(-1); }
+            return;
+          }
+          if (i === state.idx) return;
+          state.idx = i;
+          setActive(i);
+          moveTo(i);
+        }
+
+        function loop() {
+          const t = now();
+          if (performance.now() - lastRender > 80) {
+            lastRender = performance.now();
+            render(t);
+          }
+          rafId = requestAnimationFrame(loop);
+        }
+
+        /* ---------- 开关 ---------- */
+        // 开关的“视觉状态”由 .on 类 + 文案 + aria-checked 三者共同表达，
+        // 只改 state 的话按钮看着不会动，所以统一收在这里。
+        function syncSwitch() {
+          const sw = document.getElementById("lyricsToggle");
+          if (!sw) return;
+          sw.classList.toggle("on", state.enabled);
+          sw.setAttribute("aria-checked", String(state.enabled));
+          const label = sw.querySelector(".visual-switch-text");
+          if (label) {
+            label.textContent =
+              typeof tr === "function"
+                ? tr(state.enabled ? "enabled" : "disabled")
+                : state.enabled ? "开启" : "关闭";
+          }
+        }
+
+        function setEnabled(on) {
+          state.enabled = !!on;
+          localStorage.setItem(LS_ENABLED, state.enabled ? "1" : "0");
+          setStatus(statusText());
+          syncSwitch();
+          const d = ensureDom();
+          if (d) d.layer.classList.toggle("off", !state.enabled);
+          if (state.enabled) {
+            // 重新显示：直接落到当前句，别从开头滚过来
+            syncNow();
+          }
+        }
+
+        /* ---------- 对外：文件收集/拖放 ---------- */
+        function isLyricsFile(file) {
+          return !!file && /\.(lrc|txt)$/i.test(file.name);
+        }
+
+        function collectFiles(files) {
+          let count = 0;
+          for (const f of files) {
+            if (isLyricsFile(f)) { sidecars.set(baseName(f.name), f); count++; }
+          }
+          return count;
+        }
+
+        function acceptDropped(files) {
+          const lyr = [...files].filter(isLyricsFile);
+          if (!lyr.length) return false;
+          collectFiles(lyr);
+          if (!track || !track.file) { setStatus(statusText()); toast(L("noMatch")); return true; }
+          // 严格同名：只认文件名（不含扩展名、忽略大小写）完全一致的歌词
+          const want = baseName(track.file.name);
+          const match = lyr.find((f) => baseName(f.name) === want) || sidecars.get(want);
+          if (!match) { toast(L("noMatch")); return true; }
+          loadFile(match, "manual", fingerprint(track.file));
+          return true;
+        }
+
+        function removeForCurrent() {
+          if (!track || !track.file) { toast(L("noMatch")); return; }
+          const key = fingerprint(track.file);
+          if (store[key]) { delete store[key]; saveStore(); }
+          sidecars.delete(baseName(track.file.name));
+          clearLyrics();
+          toast(L("removed"));
+        }
+
+        /* ---------- 初始化 ---------- */
+        function init() {
+          ensureDom();
+          if (!window.__LYRICS_NO_LOOP) {
+            rafId = requestAnimationFrame(loop);
+          }
+          const sw = document.getElementById("lyricsToggle");
+          if (sw) {
+            sw.addEventListener("click", () => setEnabled(!state.enabled));
+            syncSwitch();
+          }
+          const bindBtn = document.getElementById("bindLyrics");
+          const input = document.getElementById("lyricsInput");
+          if (bindBtn && input) {
+            bindBtn.addEventListener("click", () => input.click());
+            input.addEventListener("change", () => {
+              const f = input.files && input.files[0];
+              if (f && track) loadFile(f, "manual", fingerprint(track.file));
+              else if (f) { collectFiles([f]); setStatus(statusText()); }
+              input.value = "";
+            });
+          }
+          const delBtn = document.getElementById("removeLyrics");
+          if (delBtn) delBtn.addEventListener("click", () => removeForCurrent());
+          const d = ensureDom();
+          if (d) d.layer.classList.toggle("off", !state.enabled);
+          localize();
+          window.addEventListener("resize", () => { relayout(true); render(now()); });
+          window.addEventListener("orientationchange", () => relayout(true));
+          document.addEventListener("fullscreenchange", () => {
+            relayout(true);
+            setTimeout(() => relayout(true), 140);
+          });
+          window.addEventListener("load", () => relayout(true));
+          // 时长要等元数据到位才准，到了之后把校验结果补进状态行
+          const au = document.getElementById("audio");
+          if (au) {
+            const refresh = () => { if (state.entries.length) setStatus(statusText()); };
+            au.addEventListener("loadedmetadata", refresh);
+            au.addEventListener("durationchange", refresh);
+          }
+          // 原程序的 applyLanguage() 会改 html[lang]，据此刷新自己的文案
+          if (window.MutationObserver) {
+            new MutationObserver(() => localize()).observe(document.documentElement, {
+              attributes: true,
+              attributeFilter: ["lang"],
+            });
+          }
+        }
+
+        document.addEventListener("DOMContentLoaded", init);
+        if (document.readyState !== "loading") init();
+
+        return {
+          collectFiles,
+          acceptDropped,
+          onTrackChange,
+          setEnabled,
+          forceTime: render,
+          isLyricsFile,
+          removeForCurrent,
+          dropTrack,
+          get entries() { return state.entries; },
+        };
+      })();
+      window.Lyrics = Lyrics;
+      /* ------------------------------------------------------------
+         ring-shift.js — 歌词开着的时候把环形可视化中心左移
+         player.js 画环时通过 window.__ringCx() 取横向比例，
+         CSS 里的氛围光用 --ring-x 跟着走。
+         只在「歌词可见 + 有歌词 + 环形模式 + 足够宽」时移动，
+         其余情况一律回到正中。
+         临时试别的比例：在地址后面加 ?rx=0.42
+         ------------------------------------------------------------ */
+      (function () {
+        const visual = document.querySelector(".visual");
+        const layer = document.getElementById("lyricsLayer");
+        const ringBtn = document.getElementById("modeRing");
+        const forced = parseFloat((location.search.match(/rx=([0-9.]+)/) || [])[1]);
+        let lastX = null;
+        let lastRing = null;
+        let cur = null; // 缓动中的横向比例
+        let lastTs = 0;
+        let shownX = "";
+
+        // 每帧都会被 player.js 调一次：算出环心比例，顺手把
+        // .ring-mode / .ring-left 同步过去（CSS 用它们挪歌词、改氛围光）。
+        // 比例本身做一次约 150ms 的缓动，开关歌词时环是平移过去而不是瞬移。
+        window.__ringCx = function () {
+          const on = layer && !layer.classList.contains("off");
+          const has = window.Lyrics && window.Lyrics.entries && window.Lyrics.entries.length > 0;
+          const ring = !!(ringBtn && ringBtn.classList.contains("on"));
+          const wide = window.innerWidth > 900;
+
+          const moved = on && has && ring && wide;
+          const target = moved ? (isFinite(forced) ? forced : 1 / 3) : 0.5;
+
+          // 切换渲染模式（环形 ↔ 电平带）时直接落位，不播缓动：
+          // 环是重新出现，不该把上一轮的平移再演一遍。
+          const modeChanged = ring !== lastRing;
+          if (modeChanged) {
+            lastRing = ring;
+            if (visual) visual.classList.toggle("ring-mode", ring);
+          }
+
+          const ts = typeof performance !== "undefined" ? performance.now() : Date.now();
+          const snap = modeChanged || cur === null || lastX === null;
+          if (snap) {
+            cur = target;
+            lastTs = ts;
+          } else {
+            const dt = Math.min(64, Math.max(1, ts - lastTs));
+            lastTs = ts;
+            const k = 1 - Math.exp(-dt / 130); // 时间常数 130ms
+            cur += (target - cur) * k;
+            if (Math.abs(target - cur) < 0.0008) cur = target;
+          }
+
+          if (target !== lastX) {
+            lastX = target;
+            // 粒子存的是绝对坐标，中心一挪就得重新撒
+            if (typeof particles !== "undefined") particles.length = 0;
+            if (visual) visual.classList.toggle("ring-left", target < 0.5);
+          }
+
+          const pct = (cur * 100).toFixed(2) + "%";
+          if (pct !== shownX) {
+            shownX = pct;
+            document.documentElement.style.setProperty("--ring-x", pct);
+          }
+          return cur;
+        };
+
+        window.addEventListener("resize", () => { lastX = null; });
+      })();
+      /* ------------------------------------------------------------------
+         drawer-scroll.js — 设置抽屉的自定义滚动条（Preview1 实验版）
+         复刻主界面 .page-scrollbar 的做法：原生滚动条隐藏，用一条固定在
+         右侧的细条 + 可拖动滑块代替，滚动时淡入、停 700ms 后淡出。
+         只新增文件，不改动原有逻辑。
+         ------------------------------------------------------------------ */
+      (() => {
+        const drawer = document.getElementById("drawer");
+        const bar = document.getElementById("drawerScrollbar");
+        const thumb = document.getElementById("drawerScrollThumb");
+        if (!drawer || !bar || !thumb) return;
+
+        let hideTimer = 0;
+        let dragging = false;
+        let hovering = false;
+        let startY = 0;
+        let startTop = 0;
+
+        const isOpen = () => drawer.classList.contains("on");
+
+        function sync(show) {
+          if (!isOpen()) {
+            bar.classList.add("hidden");
+            bar.classList.remove("visible");
+            return;
+          }
+          const max = drawer.scrollHeight - drawer.clientHeight;
+          if (max <= 1) {
+            bar.classList.add("hidden");
+            return;
+          }
+          bar.classList.remove("hidden");
+          const trackH = bar.clientHeight;
+          const thumbH = Math.max(32, (trackH * drawer.clientHeight) / drawer.scrollHeight);
+          const top = ((trackH - thumbH) * drawer.scrollTop) / max;
+          thumb.style.height = thumbH + "px";
+          thumb.style.transform = `translateY(${top}px)`;
+          if (show) {
+            bar.classList.add("visible");
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(() => {
+              if (!dragging && !hovering) bar.classList.remove("visible");
+            }, 700);
+          }
+        }
+
+        function jumpTo(clientY) {
+          const br = bar.getBoundingClientRect();
+          const th = thumb.offsetHeight;
+          const ratio = Math.max(0, Math.min(1, (clientY - br.top - th / 2) / (br.height - th)));
+          drawer.scrollTop = ratio * (drawer.scrollHeight - drawer.clientHeight);
+        }
+
+        drawer.addEventListener("scroll", () => sync(true), { passive: true });
+        new ResizeObserver(() => sync()).observe(drawer);
+        new MutationObserver(() => sync(true)).observe(drawer, {
+          attributes: true,
+          attributeFilter: ["class"],
+        });
+
+        bar.addEventListener("pointerenter", () => {
+          hovering = true;
+          clearTimeout(hideTimer);
+          bar.classList.add("visible");
+        });
+        bar.addEventListener("pointerleave", () => {
+          hovering = false;
+          if (dragging) return;
+          clearTimeout(hideTimer);
+          hideTimer = setTimeout(() => bar.classList.remove("visible"), 700);
+        });
+        bar.addEventListener("pointerdown", (e) => {
+          if (e.pointerType === "touch") return;
+          dragging = true;
+          bar.classList.add("active");
+          bar.setPointerCapture(e.pointerId);
+          const tr = thumb.getBoundingClientRect();
+          if (e.clientY < tr.top || e.clientY > tr.bottom) {
+            jumpTo(e.clientY);
+            sync();
+          }
+          startY = e.clientY;
+          startTop = drawer.scrollTop;
+          e.preventDefault();
+        });
+        bar.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          const br = bar.getBoundingClientRect();
+          const range = Math.max(1, br.height - thumb.offsetHeight);
+          const max = drawer.scrollHeight - drawer.clientHeight;
+          drawer.scrollTop = startTop + ((e.clientY - startY) * max) / range;
+        });
+        const endDrag = () => {
+          if (!dragging) return;
+          dragging = false;
+          bar.classList.remove("active");
+          sync(true);
+        };
+        bar.addEventListener("pointerup", endDrag);
+        bar.addEventListener("pointercancel", endDrag);
+
+        window.addEventListener("resize", () => sync(), { passive: true });
+        sync();
+      })();
+      /* ------------------------------------------------------------
+         tab-title.js — 浏览器标签 / 窗口标题跟随播放状态
+         未播放或暂停：Chroma Audio
+         播放中：歌名 - 歌手（没有歌手信息时只显示歌名）
+         顺带把同一份信息写进 Media Session，
+         Windows 的系统媒体浮窗（以及读它的壁纸工具）也能拿到。
+         ------------------------------------------------------------ */
+      (function () {
+        const BASE = "Chroma Audio";
+        const EMPTY = /^(等待载入|waiting)$/i;
+        let mediaTitle = "";
+
+        function info() {
+          const nameEl = document.getElementById("trackName");
+          const infoEl = document.getElementById("trackInfo");
+          const title = (nameEl && nameEl.textContent ? nameEl.textContent : "").trim();
+          if (!title || EMPTY.test(title)) return { title: "", artist: "" };
+          let artist = (infoEl && infoEl.textContent ? infoEl.textContent : "")
+            .split("·")[0]
+            .trim();
+          if (!artist || /^(本地文件|local file)$/i.test(artist)) artist = "";
+          return { title, artist };
+        }
+
+        function playing(audio) {
+          return !!audio && !audio.paused && !audio.ended;
+        }
+
+        function apply() {
+          const audio = document.getElementById("audio");
+          const { title, artist } = info();
+          const going = playing(audio) && !!title;
+
+          const next = going ? (artist ? `${title} - ${artist}` : title) : BASE;
+          if (document.title !== next) document.title = next;
+
+          if (!("mediaSession" in navigator)) return;
+          try {
+            navigator.mediaSession.playbackState = going ? "playing" : "paused";
+            if (going && mediaTitle !== title + "\u0000" + artist) {
+              mediaTitle = title + "\u0000" + artist;
+              navigator.mediaSession.metadata = new MediaMetadata({
+                title,
+                artist,
+                album: "",
+              });
+            }
+          } catch (e) {
+            /* MediaMetadata 不可用时静默忽略 */
+          }
+        }
+
+        function bind() {
+          const audio = document.getElementById("audio");
+          if (audio) {
+            for (const ev of ["play", "playing", "pause", "ended", "emptied", "loadedmetadata", "durationchange"]) {
+              audio.addEventListener(ev, apply);
+            }
+          }
+          // 切歌时标题块会被重写，用观察器兜住“播放中换歌”和“暂停时换歌”
+          for (const id of ["trackName", "trackInfo"]) {
+            const el = document.getElementById(id);
+            if (!el || !window.MutationObserver) continue;
+            new MutationObserver(apply).observe(el, {
+              childList: true,
+              characterData: true,
+              subtree: true,
+            });
+          }
+          // 兜底：极端情况下事件没触发也不会长期停在错误标题
+          setInterval(apply, 1000);
+          apply();
+        }
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", bind);
+        } else {
+          bind();
+        }
+      })();
     </script>
   </body>
 </html>
