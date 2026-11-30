@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="styles/playlist.css" />
     <link rel="stylesheet" href="styles/spectrum.css" />
     <link rel="stylesheet" href="styles/responsive.css" />
+    <link rel="stylesheet" href="styles/lyrics.css" />
   </head>
   <body>
     <div class="page-scrollbar hidden" id="pageScrollbar" aria-hidden="true">
@@ -54,6 +55,9 @@
               >
             </div>
             <div class="drop-note">松开即可载入音频</div>
+            <div class="lyrics-layer off" id="lyricsLayer" aria-live="polite">
+              <div class="lyrics-track" id="lyricsTrack"></div>
+            </div>
             <button
               class="fullscreen-btn"
               id="fullscreenBtn"
@@ -396,6 +400,17 @@
           <button class="text-btn on" id="modeRing" type="button" data-visual-mode="ring">环形</button>
           <button class="text-btn" id="modeRibbon" type="button" data-visual-mode="ribbon">电平带</button>
         </div>
+        <div class="setting-row lyrics-toggle-row">
+          <label for="lyricsToggle" id="lyricsToggleLabel">显示歌词</label>
+          <button class="visual-switch on" id="lyricsToggle" type="button" role="switch" aria-checked="true">
+            <span class="visual-switch-text">开启</span><i aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="lyrics-tools">
+          <button class="text-btn" id="bindLyrics" type="button">绑定歌词…</button>
+          <button class="text-btn" id="removeLyrics" type="button" disabled>删除歌词</button>
+          <span class="lyrics-status" id="lyricsStatus">未绑定</span>
+        </div>
       </div>
       <div class="section">
         <h3>界面强调色</h3>
@@ -416,6 +431,9 @@
         <div class="swatches" id="swatches"></div>
       </div>
     </aside>
+    <div class="drawer-scrollbar hidden" id="drawerScrollbar" aria-hidden="true">
+      <i class="drawer-scroll-thumb" id="drawerScrollThumb"></i>
+    </div>
     <div class="drawer-mask" id="mask"></div>
     <div class="crop-modal" id="cropModal">
       <div class="crop-stage" id="cropStage">
@@ -444,7 +462,12 @@
       accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.oga,.opus,.webm,.aiff,.aif,.caf"
       multiple
       hidden
-    /><input type="file" id="imageInput" accept="image/*" hidden /><audio
+    /><input type="file" id="imageInput" accept="image/*" hidden /><input
+      type="file"
+      id="lyricsInput"
+      accept=".lrc,.txt,text/plain"
+      hidden
+    /><audio
       id="audio"
       preload="metadata"
     ></audio>
@@ -501,5 +524,9 @@
     <script src="scripts/player.js"></script>
     <script src="scripts/interface.js"></script>
     <script src="scripts/appearance.js"></script>
+    <script src="scripts/lyrics.js"></script>
+    <script src="scripts/ring-shift.js"></script>
+    <script src="scripts/drawer-scroll.js"></script>
+    <script src="scripts/tab-title.js"></script>
   </body>
 </html>

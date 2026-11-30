@@ -8,8 +8,11 @@
         );
       }
       function addFiles(files) {
-        let valid = [...files].filter(isAudio);
+        const incoming = [...files];
+        if (window.Lyrics) Lyrics.collectFiles(incoming);
+        let valid = incoming.filter(isAudio);
         if (!valid.length) {
+          if (window.Lyrics && Lyrics.acceptDropped(incoming)) return;
           toast(tr("noAudioFound"));
           return;
         }
@@ -431,7 +434,10 @@
         if (!gapSwitching) clearGapless();
         let was = i === currentTrack,
           wasBefore = i < currentTrack;
+        let gone = tracks[i];
         tracks.splice(i, 1);
+        // 删曲目顺手清掉它的歌词存档；同一文件还有别的条目在用就保留
+        if (window.Lyrics) Lyrics.dropTrack(gone);
         if (!tracks.length) {
           audio.pause();
           audio.removeAttribute("src");
@@ -444,6 +450,8 @@
           $("#empty").classList.remove("hidden");
           document.querySelector(".visual").classList.remove("ready");
           visualFade = 0;
+          // 列表空了就没有“当前曲目”，歌词也要跟着清掉
+          if (window.Lyrics) Lyrics.onTrackChange(null);
         } else if (was) selectTrack(Math.min(i, tracks.length - 1));
         else {
           if (wasBefore) currentTrack--;
@@ -464,6 +472,7 @@
         let t = tracks[index],
           file = t.file,
           m = t.meta || {};
+        if (window.Lyrics) Lyrics.onTrackChange(t);
         if (audioURL) URL.revokeObjectURL(audioURL);
         audioURL = URL.createObjectURL(file);
         audio.src = audioURL;

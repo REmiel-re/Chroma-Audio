@@ -1,0 +1,173 @@
+      /* ------------------------------------------------------------
+         lyrics.css — 歌词叠层与设置行（Preview1 实验版，纯新增）
+         不改任何既有选择器，只在 .visual 内叠加一层。
+         布局：画框底部右对齐的三行滚动窗口（上/中/下）。
+         ------------------------------------------------------------ */
+      .visual .lyrics-layer {
+        --lyr-row: 34px;
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 16px;
+        z-index: 1;
+        height: calc(var(--lyr-row) * 3);
+        padding: 0 74px 0 48px;
+        overflow: hidden;
+        contain: layout paint style;
+        pointer-events: none;
+        -webkit-mask-image: linear-gradient(
+          to bottom,
+          transparent 0%,
+          #000 16%,
+          #000 84%,
+          transparent 100%
+        );
+        mask-image: linear-gradient(
+          to bottom,
+          transparent 0%,
+          #000 16%,
+          #000 84%,
+          transparent 100%
+        );
+        transition: opacity 0.32s ease, visibility 0.32s;
+      }
+      .visual .lyrics-layer.off {
+        opacity: 0;
+        visibility: hidden;
+      }
+      .lyrics-track {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform;
+      }
+      .lyrics-row {
+        height: var(--lyr-row);
+        max-width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        white-space: nowrap;
+        font-size: clamp(11px, 1.3vh + 2px, 14px);
+        font-weight: 500;
+        letter-spacing: 0.012em;
+        line-height: 1.1;
+        color: rgba(210, 226, 246, 0.5);
+        text-shadow:
+          0 2px 12px rgba(0, 0, 0, 0.78),
+          0 0 22px rgba(0, 0, 0, 0.5);
+        transition:
+          font-size 0.32s ease,
+          color 0.32s ease,
+          opacity 0.32s ease;
+      }
+      .lyrics-row.on {
+        font-size: clamp(15px, 2.1vh + 4px, 21px);
+        font-weight: 660;
+        color: rgba(246, 250, 255, 0.98);
+      }
+
+      /* 全屏时放大 */
+      .visual:fullscreen .lyrics-layer {
+        --lyr-row: 46px;
+        padding-right: 96px;
+        bottom: 28px;
+      }
+      .visual:fullscreen .lyrics-row {
+        font-size: clamp(14px, 1.8vh, 19px);
+      }
+      .visual:fullscreen .lyrics-row.on {
+        font-size: clamp(20px, 3.2vh, 32px);
+      }
+
+      /* 环形模式 + 宽窗口：歌词挪到右半边、垂直居中，给左移的环让位 */
+      @media (min-width: 901px) {
+        .visual.ring-mode .lyrics-layer {
+          left: auto;
+          right: 0;
+          top: 50%;
+          bottom: auto;
+          width: 50%;
+          transform: translateY(-50%);
+          padding: 0 74px 0 24px;
+        }
+      }
+
+      /* 抽屉里的歌词工具行 */
+      .lyrics-tools {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .lyrics-status {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.42);
+        letter-spacing: 0.01em;
+      }
+      .lyrics-status.warn {
+        color: rgba(255, 196, 120, 0.92);
+      }
+      #removeLyrics:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      /* ------------------------------------------------------------
+         设置抽屉的滚动条（复刻主界面 .page-scrollbar）
+         ------------------------------------------------------------ */
+      .drawer {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .drawer::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+      .drawer-scrollbar {
+        position: fixed;
+        z-index: 12;
+        right: 3px;
+        top: 5px;
+        bottom: 5px;
+        width: 7px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+      .drawer-scrollbar.visible,
+      .drawer-scrollbar.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .drawer-scrollbar.hidden {
+        display: none;
+      }
+      .drawer-scroll-thumb {
+        position: absolute;
+        left: 1px;
+        right: 1px;
+        top: 0;
+        min-height: 32px;
+        border-radius: 999px;
+        background: rgba(var(--accent-rgb), 0.46);
+        box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.14);
+        transition:
+          background 0.18s ease,
+          box-shadow 0.18s ease;
+      }
+      .drawer-scrollbar:hover .drawer-scroll-thumb,
+      .drawer-scrollbar.active .drawer-scroll-thumb {
+        background: rgba(var(--accent-rgb), 0.76);
+        box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.3);
+      }
+
+      @media (max-width: 640px) {
+        .visual .lyrics-layer {
+          --lyr-row: 30px;
+          padding: 0 58px 0 28px;
+        }
+      }

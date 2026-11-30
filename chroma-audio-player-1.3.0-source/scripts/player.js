@@ -481,7 +481,7 @@
           resize();
           const w = viewW || canvas.clientWidth,
             h = viewH || canvas.clientHeight,
-            cx = w / 2,
+            cx = w * (window.__ringCx ? window.__ringCx() : 0.5),
             cy = h * 0.49,
             accent = getComputedStyle(document.documentElement)
               .getPropertyValue("--accent-rgb")
