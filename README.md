@@ -4,14 +4,14 @@
 
 ## English
 
-A music player with real-time spectrum visualization and a built-in 10-band EQ. Single file, runs entirely in your browser — no server, no upload, no tracking.
+A browser music player with real-time spectrum visualization, a 10-band equalizer, gapless playback and synced lyrics.
 
 ### ✨ Features
 
-- **Local playback only** — files never leave your device
 - **Drag & drop** to load audio, or open via file picker
-- **Playlist** support
-- **Real-time spectrum visualization**
+- **Playlist** with sequential playback
+- **Synced lyrics** from local `.lrc` files, with auto pairing and manual binding
+- **Real-time spectrum visualization**, ring and level-ribbon modes
 - **Before/after spectrum comparison**, showing the effect of the equalizer
 - **10-band equalizer**
 - **Anti-clipping headroom control**
@@ -30,7 +30,11 @@ The project itself started as a tiny HTML test for extracting the dominant color
 
 #### Playlist
 
-Load multiple audio files at once via the file picker or by dragging them onto the window. Tracks are managed in a list and play in order automatically. Files never leave your device.
+Load multiple audio files at once via the file picker or by dragging them onto the window. Tracks are managed in a list and play in order automatically.
+
+#### Lyrics
+
+Drop a `.lrc` file together with the audio and it binds by name; a single lyric file can also be dragged onto the window or picked from the appearance drawer. UTF-8 and GB18030 are detected automatically, and the drawer shows which file is bound. Three lines are shown at a time — previous, current, next — sliding as the song moves on, with the current line highlighted. Lines too long for the frame are scaled down instead of being cut off. If the lyric sheet ends noticeably earlier or later than the audio, the status line reports the offset. In ring mode the ring shifts left so the right half belongs to the lyrics.
 
 #### Spectrum Visualization
 
@@ -70,15 +74,15 @@ In fullscreen mode, the current version exits only via the Esc key, which follow
 
 ### 🚀 Usage
 
-Open the HTML file in any modern browser such as Chrome, Edge, Firefox or Safari. Drag audio files onto the window or click the open button, then enjoy. The player works offline.
+Open the HTML file in any modern browser such as Chrome, Edge, Firefox or Safari. Drag audio files onto the window or click the open button, then enjoy.
 
 ### 🧩 Source Code
 
 The single-file release is built from a modular source tree in [`chroma-audio-player-1.3.0-source/`](chroma-audio-player-1.3.0-source/), split by responsibility:
 
 - `page.template.html` — page structure and SVG icons
-- `styles/` — base, player, appearance, equalizer, playlist, spectrum, responsive CSS
-- `scripts/` — core, audio-analysis, playlist, player, interface, appearance JS
+- `styles/` — base, player, appearance, equalizer, playlist, spectrum, responsive, lyrics CSS
+- `scripts/` — core, audio-analysis, playlist, player, interface, appearance, lyrics, drawer-scroll, tab-title, ring-shift JS
 - `build.mjs` — combines the source files into the single-file distributable
 
 After editing, rebuild with:
@@ -117,14 +121,14 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 ## 中文
 
-一款带实时频谱可视化与内置十段均衡器的音乐播放器。单文件，完全在浏览器中运行——无服务器、不上传、无追踪。
+一款浏览器音乐播放器，带实时频谱可视化、十段均衡器、无缝播放与同步歌词。
 
 ### ✨ 功能特性
 
-- **纯本地播放**——文件不会离开你的设备
 - **拖拽载入**音频，或通过文件选择器打开
-- **播放列表**支持
-- **实时频谱可视化**
+- **播放列表**与顺序播放
+- **同步歌词**，支持本地 `.lrc` 自动配对与手动绑定
+- **实时频谱可视化**，环形与电平带两种模式
 - **频谱对比**，直观显示均衡器效果
 - **十段均衡器**
 - **防失真余量**控制
@@ -143,7 +147,11 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 #### 播放列表
 
-通过文件选择器一次选择多个音频文件，或直接拖入窗口。曲目在列表中统一管理，自动按顺序播放。文件不会离开你的设备。
+通过文件选择器一次选择多个音频文件，或直接拖入窗口。曲目在列表中统一管理，自动按顺序播放。
+
+#### 歌词
+
+把 `.lrc` 和音频一起拖入，会按文件名自动配对；也可以单独拖一个歌词文件进窗口，或在设置里手动绑定。UTF-8 与 GB18030 自动识别，设置里会显示当前绑定的是哪个文件。画面同时显示三行——上一句、当前句、下一句——随播放滑动，当前句高亮。超出行宽的长句会自动缩小字号而不是被截断。当歌词结尾与音频长度明显对不上时，状态栏会给出时长偏差。环形模式下圆环左移，右半边留给歌词。
 
 #### 频谱可视化
 
@@ -183,15 +191,15 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 ### 🚀 使用方法
 
-用任意现代浏览器打开 HTML 文件即可，如 Chrome、Edge、Firefox、Safari。将音频文件拖入窗口或点击打开按钮即可播放。离线也可使用。
+用任意现代浏览器打开 HTML 文件即可，如 Chrome、Edge、Firefox、Safari。将音频文件拖入窗口或点击打开按钮即可播放。
 
 ### 🧩 源码（模块化）
 
 单文件发布版由模块化源码 [`chroma-audio-player-1.3.0-source/`](chroma-audio-player-1.3.0-source/) 构建而来，按职责拆分：
 
 - `page.template.html` — 页面结构与 SVG 图标
-- `styles/` — 基础、播放器、外观、均衡器、播放列表、频谱、响应式样式
-- `scripts/` — core、音频分析、播放列表、播放器、交互、外观脚本
+- `styles/` — 基础、播放器、外观、均衡器、播放列表、频谱、响应式、歌词样式
+- `scripts/` — core、音频分析、播放列表、播放器、交互、外观、歌词、抽屉滚动条、标签页标题、环心偏移脚本
 - `build.mjs` — 将源码打包为单文件发布版
 
 修改源码后重新构建：
