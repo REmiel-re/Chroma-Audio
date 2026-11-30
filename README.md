@@ -109,6 +109,8 @@ This project is an AI-assisted creation. The author provided the product ideas, 
 
 Built through iterative development with AI, from early betas to the current release series. The newest version always lives in `index.html`; older versions are archived in the `archive/` directory. Version milestones are marked with git tags.
 
+**1.4.0** adds synced lyrics: local `.lrc` files paired by name with automatic encoding detection, a three-line scrolling overlay, duration verification, and a leftward ring shift in ring mode that frees the right half for lyrics.
+
 Starting from version 1.2.8, the code is formatted with proper line breaks; earlier versions were written in a compressed single-line style.
 
 ### 💬 Feedback & Contributions
@@ -225,6 +227,8 @@ node build.mjs
 ### 📜 版本历程
 
 通过与 AI 的迭代开发构建，从早期 Beta 到当前 Release 系列。最新版本始终位于 `index.html`，旧版本归档在 `archive/` 目录。版本里程碑以 Git Tag 标记。
+
+**1.4.0** 加入同步歌词：本地 `.lrc` 按文件名配对并自动识别编码，三行滚动显示，带时长校验；环形模式下圆环左移，把右半边留给歌词。
 
 自 1.2.8 起代码改为规范化换行排版，此前版本为压缩的单行格式。
 
