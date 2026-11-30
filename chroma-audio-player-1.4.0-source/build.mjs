@@ -10,6 +10,6 @@ for(const n of cssFiles) html=html.replace(`    <link rel="stylesheet" href="sty
 html=html.replace('  </head>',`    <style>\n${css.trimEnd()}\n    </style>\n  </head>`);
 for(const n of jsFiles) html=html.replace(`    <script src="scripts/${n}"></script>\n`,'');
 html=html.replace('  </body>',`    <script>\n${js.trimEnd()}\n    </script>\n  </body>`);
-await writeFile('chroma-audio-player-release-1.3.0.bundled.html',html);
-console.log('Built chroma-audio-player-release-1.3.0.bundled.html');
+await writeFile('chroma-audio-player-release-1.4.0.bundled.html',html);
+console.log('Built chroma-audio-player-release-1.4.0.bundled.html');
 
