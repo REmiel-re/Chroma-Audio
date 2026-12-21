@@ -2,6 +2,21 @@
         audio = $("#audio"),
         canvas = $("#canvas"),
         ctx = canvas.getContext("2d");
+      function updateDarkRangeFill(input) {
+        const min = input.min === "" ? 0 : Number(input.min),
+          max = input.max === "" ? 100 : Number(input.max),
+          value = Number(input.value),
+          fraction = max > min ? (value - min) / (max - min) : 0;
+        input.style.setProperty(
+          "--range-fill",
+          Math.max(0, Math.min(1, fraction)) * 100 + "%",
+        );
+      }
+      ["#seek", "#volume", "#darkness"].forEach((selector) => {
+        const input = $(selector);
+        input.addEventListener("input", () => updateDarkRangeFill(input));
+        updateDarkRangeFill(input);
+      });
       const STORE_KEY = "chroma-audio-state-v1";
       let restoring = true,
         saveTimer;
@@ -130,7 +145,6 @@
       const I18N = {
         zh: {
           playlist: "播放列表",
-          soundField: "/ 声场",
           appearance: "外观设置",
           noAudio: "还没有音频",
           emptyHint:
@@ -229,7 +243,6 @@
         },
         en: {
           playlist: "Playlist",
-          soundField: "/ Soundfield",
           appearance: "Appearance settings",
           noAudio: "No audio loaded",
           emptyHint:
@@ -363,7 +376,6 @@
       function applyLanguage(skipSave = false) {
         document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
         setText("#playlistBtn", "playlist");
-        setText(".brand span", "soundField");
         setText("#langBtn", "langButton");
         setAttr("#langBtn", "aria-label", "switchLang");
         setAttr("#langBtn", "title", "switchLang");
@@ -437,8 +449,8 @@
         setText("#visualSettingDesc", "visualSettingDesc");
         setText("#visualToggleLabel", "visualToggleLabel");
         setAttr(".visual-mode-picker", "aria-label", "visualModeLabel");
-        setText("#modeRing", "ringMode");
-        setText("#modeRibbon", "ribbonMode");
+        setText("#modeRing .visual-mode-label", "ringMode");
+        setText("#modeRibbon .visual-mode-label", "ribbonMode");
         updateVisualControls();
         setText(".manual-color small", "manualHue");
         setAttr("#colorScale", "aria-label", "chooseAccent");

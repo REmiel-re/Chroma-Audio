@@ -192,6 +192,44 @@
       .seek {
         padding: 0 26px;
       }
+      /* Keep the unfilled track dark for these three controls regardless of
+         the browser's automatic accent-color contrast adjustment. */
+      #seek,
+      #volume,
+      #darkness {
+        -webkit-appearance: none;
+        appearance: none;
+        background: transparent;
+      }
+      #volume,
+      #darkness {
+        height: 16px;
+      }
+      #seek::-webkit-slider-runnable-track,
+      #volume::-webkit-slider-runnable-track,
+      #darkness::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 999px;
+        background: linear-gradient(to right, var(--accent) 0 var(--range-fill, 0%), #41423f var(--range-fill, 0%) 100%);
+      }
+      #seek::-webkit-slider-runnable-track {
+        height: 4px;
+      }
+      #seek::-moz-range-track,
+      #volume::-moz-range-track,
+      #darkness::-moz-range-track {
+        height: 6px;
+        border-radius: 999px;
+        background: linear-gradient(to right, var(--accent) 0 var(--range-fill, 0%), #41423f var(--range-fill, 0%) 100%);
+      }
+      #seek::-moz-range-track {
+        height: 4px;
+      }
+      #seek::-moz-range-progress,
+      #volume::-moz-range-progress,
+      #darkness::-moz-range-progress {
+        background: transparent;
+      }
       input[type="range"]:not(#cropZoom) {
         transition:
           accent-color 0.25s ease,
@@ -278,17 +316,21 @@
       body:not(.photo-bg) .eq-slider::-moz-range-thumb {
         border-color: #10110f !important;
       }
-      body.photo-bg .volume::-webkit-slider-thumb,
-      body.photo-bg #darkness::-webkit-slider-thumb,
       body.photo-bg #preamp::-webkit-slider-thumb,
       body.photo-bg .eq-slider::-webkit-slider-thumb {
         border-color: var(--accent-contrast) !important;
       }
-      body.photo-bg .volume::-moz-range-thumb,
-      body.photo-bg #darkness::-moz-range-thumb,
       body.photo-bg #preamp::-moz-range-thumb,
       body.photo-bg .eq-slider::-moz-range-thumb {
         border-color: var(--accent-contrast) !important;
+      }
+      body.photo-bg .volume::-webkit-slider-thumb,
+      body.photo-bg #darkness::-webkit-slider-thumb {
+        border-color: #10110f !important;
+      }
+      body.photo-bg .volume::-moz-range-thumb,
+      body.photo-bg #darkness::-moz-range-thumb {
+        border-color: #10110f !important;
       }
       body:not(.photo-bg) .eq-slider::-webkit-slider-thumb,
       body.photo-bg .eq-slider::-webkit-slider-thumb {
@@ -303,6 +345,13 @@
       }
       .range::-moz-range-thumb {
         border-color: rgba(15, 16, 14, 0.9) !important;
+      }
+      #seek::-webkit-slider-thumb {
+        margin-top: -4.5px;
+      }
+      #volume::-webkit-slider-thumb,
+      #darkness::-webkit-slider-thumb {
+        margin-top: -3.5px;
       }
       .range {
         width: 100%;
@@ -333,7 +382,7 @@
         border: 0;
         border-radius: 50%;
         background: var(--accent);
-        color: var(--accent-contrast);
+        color: #10110f;
         cursor: pointer;
         display: grid;
         place-items: center;
@@ -341,8 +390,14 @@
       .play .icon {
         width: 22px;
         height: 22px;
-        fill: currentColor;
+        fill: var(--play-icon-color, #10110f);
         stroke: none;
+        transition: fill 0.25s ease;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .play .icon {
+          transition: none;
+        }
       }
       .volume {
         width: 100px;

@@ -36,8 +36,10 @@
       audio.ondurationchange = () =>
         ($("#duration").textContent = fmt(audio.duration));
       audio.ontimeupdate = () => {
-        if (!seeking && isFinite(audio.duration))
+        if (!seeking && isFinite(audio.duration)) {
           $("#seek").value = (audio.currentTime / audio.duration) * 1000;
+          updateDarkRangeFill($("#seek"));
+        }
         $("#current").textContent = fmt(audio.currentTime);
         tryGapless();
       };

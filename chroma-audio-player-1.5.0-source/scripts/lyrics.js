@@ -636,20 +636,12 @@
         }
 
         /* ---------- 开关 ---------- */
-        // 开关的“视觉状态”由 .on 类 + 文案 + aria-checked 三者共同表达，
-        // 只改 state 的话按钮看着不会动，所以统一收在这里。
+        // 开关状态由 .on 类和 aria-checked 同步表达。
         function syncSwitch() {
           const sw = document.getElementById("lyricsToggle");
           if (!sw) return;
           sw.classList.toggle("on", state.enabled);
           sw.setAttribute("aria-checked", String(state.enabled));
-          const label = sw.querySelector(".visual-switch-text");
-          if (label) {
-            label.textContent =
-              typeof tr === "function"
-                ? tr(state.enabled ? "enabled" : "disabled")
-                : state.enabled ? "开启" : "关闭";
-          }
         }
 
         function setEnabled(on) {

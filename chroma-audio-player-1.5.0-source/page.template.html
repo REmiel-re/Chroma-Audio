@@ -23,9 +23,6 @@
     <div class="shell" id="shell">
       <header class="top">
         <button class="text-btn" id="playlistBtn">播放列表</button>
-        <div class="brand">
-          <i class="brand-dot"></i>Chroma <span>/ 声场</span>
-        </div>
         <div class="grow"></div>
         <button
           class="text-btn lang-btn"
@@ -409,18 +406,46 @@
         <p id="visualSettingDesc">折叠后停止实时画布渲染，播放与切歌不受影响。</p>
         <div class="setting-row visual-toggle-row">
           <label for="visualToggle" id="visualToggleLabel">显示可视化区域</label>
-          <button class="visual-switch on" id="visualToggle" type="button" role="switch" aria-checked="true">
-            <span class="visual-switch-text">开启</span><i aria-hidden="true"></i>
+          <button class="visual-switch on" id="visualToggle" type="button" role="switch" aria-checked="true" aria-labelledby="visualToggleLabel">
+            <i aria-hidden="true"></i>
           </button>
         </div>
         <div class="visual-mode-picker" role="group" aria-label="可视化样式">
-          <button class="text-btn on" id="modeRing" type="button" data-visual-mode="ring">环形</button>
-          <button class="text-btn" id="modeRibbon" type="button" data-visual-mode="ribbon">电平带</button>
+          <button class="text-btn visual-mode-option on" id="modeRing" type="button" data-visual-mode="ring" aria-pressed="true">
+            <svg class="visual-mode-preview" viewBox="0 0 120 56" aria-hidden="true" focusable="false">
+              <circle class="preview-ring-guide" cx="60" cy="28" r="15" />
+              <g class="preview-ring-pulse">
+                <path class="preview-ring-base" d="M60 8 C64 8 66 9 69 11 C72 12 72 15 75 18 C78 20 77 23 78 26 C79 29 77 32 77 35 C76 38 73 40 71 43 C68 45 65 45 62 47 C58 46 55 47 52 45 C49 43 47 42 45 39 C43 36 43 33 42 30 C42 27 42 24 44 21 C45 18 47 16 49 13 C52 11 55 10 57 9 Z" />
+                <path class="preview-ring-accent" d="M60 8 C64 8 66 9 69 11 C72 12 72 15 75 18 C78 20 77 23 78 26 C79 29 77 32 77 35 C76 38 73 40 71 43 C68 45 65 45 62 47 C58 46 55 47 52 45 C49 43 47 42 45 39 C43 36 43 33 42 30 C42 27 42 24 44 21 C45 18 47 16 49 13 C52 11 55 10 57 9 Z" />
+              </g>
+            </svg>
+            <span class="visual-mode-label">环形</span>
+          </button>
+          <button class="text-btn visual-mode-option" id="modeRibbon" type="button" data-visual-mode="ribbon" aria-pressed="false">
+            <svg class="visual-mode-preview" viewBox="0 0 120 56" aria-hidden="true" focusable="false">
+              <path class="preview-ribbon-axis" d="M10 28h100" />
+              <g class="preview-bar" style="--bar-delay: -.1s"><rect x="17" y="23" width="3" height="4" /><rect x="17" y="30" width="3" height="3" /></g>
+              <g class="preview-bar" style="--bar-delay: -.5s"><rect x="23" y="20" width="3" height="7" /><rect x="23" y="30" width="3" height="5" /></g>
+              <g class="preview-bar" style="--bar-delay: -.3s"><rect x="29" y="15" width="3" height="12" /><rect x="29" y="30" width="3" height="7" /></g>
+              <g class="preview-bar" style="--bar-delay: -.7s"><rect x="35" y="18" width="3" height="9" /><rect x="35" y="30" width="3" height="6" /></g>
+              <g class="preview-bar" style="--bar-delay: -.4s"><rect x="41" y="10" width="3" height="17" /><rect x="41" y="30" width="3" height="10" /></g>
+              <g class="preview-bar" style="--bar-delay: -.8s"><rect x="47" y="15" width="3" height="12" /><rect x="47" y="30" width="3" height="8" /></g>
+              <g class="preview-bar" style="--bar-delay: -.2s"><rect x="53" y="7" width="3" height="20" /><rect x="53" y="30" width="3" height="12" /></g>
+              <g class="preview-bar" style="--bar-delay: -.6s"><rect x="59" y="12" width="3" height="15" /><rect x="59" y="30" width="3" height="9" /></g>
+              <g class="preview-bar" style="--bar-delay: -.2s"><rect x="65" y="9" width="3" height="18" /><rect x="65" y="30" width="3" height="11" /></g>
+              <g class="preview-bar" style="--bar-delay: -.7s"><rect x="71" y="16" width="3" height="11" /><rect x="71" y="30" width="3" height="7" /></g>
+              <g class="preview-bar" style="--bar-delay: -.4s"><rect x="77" y="13" width="3" height="14" /><rect x="77" y="30" width="3" height="8" /></g>
+              <g class="preview-bar" style="--bar-delay: -.8s"><rect x="83" y="19" width="3" height="8" /><rect x="83" y="30" width="3" height="5" /></g>
+              <g class="preview-bar" style="--bar-delay: -.3s"><rect x="89" y="21" width="3" height="6" /><rect x="89" y="30" width="3" height="4" /></g>
+              <g class="preview-bar" style="--bar-delay: -.6s"><rect x="95" y="23" width="3" height="4" /><rect x="95" y="30" width="3" height="3" /></g>
+            </svg>
+            <span class="visual-mode-label">电平带</span>
+          </button>
         </div>
         <div class="setting-row lyrics-toggle-row">
           <label for="lyricsToggle" id="lyricsToggleLabel">显示歌词</label>
-          <button class="visual-switch on" id="lyricsToggle" type="button" role="switch" aria-checked="true">
-            <span class="visual-switch-text">开启</span><i aria-hidden="true"></i>
+          <button class="visual-switch on" id="lyricsToggle" type="button" role="switch" aria-checked="true" aria-labelledby="lyricsToggleLabel">
+            <i aria-hidden="true"></i>
           </button>
         </div>
         <div class="lyrics-tools">
@@ -509,7 +534,7 @@
         </symbol>
         <symbol id="i-list-loop" viewBox="0 0 24 24">
           <path
-            d="M17 2l4 4-4 4M5 8V7a3 3 0 013-3h13M7 22l-4-4 4-4m12 2v1a3 3 0 01-3 3H3"
+            d="M3 5h10M3 10h10M3 15h6M17 9a4.5 4.5 0 010 9h-3m2.5-2.5L14 18l2.5 2.5"
           />
         </symbol>
         <symbol id="i-settings" viewBox="0 0 24 24">

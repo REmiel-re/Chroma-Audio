@@ -78,25 +78,6 @@
         border-bottom: 1px solid var(--line);
         gap: 12px;
       }
-      .brand {
-        font-size: 15px;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        display: flex;
-        align-items: center;
-        gap: 11px;
-      }
-      .brand-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--accent);
-        box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.14);
-      }
-      .brand span {
-        color: var(--muted);
-        font-weight: 500;
-      }
       .grow {
         flex: 1;
       }
@@ -107,9 +88,11 @@
       body:not(.photo-bg) .play {
         color: #10110f !important;
       }
-      body.photo-bg .primary,
-      body.photo-bg .play {
+      body.photo-bg .primary {
         color: var(--accent-contrast);
+      }
+      body.photo-bg .play {
+        color: #10110f;
       }
       .icon-btn,
       .text-btn,

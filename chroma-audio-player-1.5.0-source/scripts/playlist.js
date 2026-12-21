@@ -542,6 +542,7 @@
         $("#trackInfo").textContent = metaLine(t);
         $("#empty").classList.add("hidden");
         $("#seek").value = 0;
+        updateDarkRangeFill($("#seek"));
         setIcon($("#play"), "i-play");
         particles.length = 0;
         progressWipeFrom = Math.max(
