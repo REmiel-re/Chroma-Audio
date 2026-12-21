@@ -97,7 +97,7 @@ cd chroma-audio-player-1.5.0-source
 node build.mjs
 ```
 
-Copy the generated `chroma-audio-player-release-1.4.0.bundled.html` to the project root as `index.html`. See the [source guide](chroma-audio-player-1.5.0-source/README.md) for browser tests.
+Copy the generated `chroma-audio-player-release-1.5.0.bundled.html` to the project root as `index.html`. See the [source guide](chroma-audio-player-1.5.0-source/README.md) for browser tests.
 
 ### 🤖 Development Note
 
@@ -223,7 +223,7 @@ cd chroma-audio-player-1.5.0-source
 node build.mjs
 ```
 
-将生成的 `chroma-audio-player-release-1.4.0.bundled.html` 复制为项目根目录的 `index.html`。浏览器测试步骤见[源码说明](chroma-audio-player-1.5.0-source/README.md)。
+将生成的 `chroma-audio-player-release-1.5.0.bundled.html` 复制为项目根目录的 `index.html`。浏览器测试步骤见[源码说明](chroma-audio-player-1.5.0-source/README.md)。
 
 ### 🤖 开发说明
 
