@@ -29,8 +29,8 @@
           tracks.push({
             file,
             maxHz: null,
-            meta: {},
-            analyzing: true,
+            meta: null,
+            analyzing: false,
             id: newTrackId(),
             origin: rec ? "folder" : "file",
             relPath: rec ? rec.relPath || "" : "",
@@ -41,7 +41,7 @@
           });
         });
         renderPlaylist();
-        analyzeQueue(firstNew, valid.length);
+        queueAnalysis(tracks.slice(firstNew));
         if (currentTrack < 0) selectTrack(firstNew);
         saveLibrary();
         toast(tr("added", valid.length));
@@ -497,6 +497,8 @@
           wasBefore = i < currentTrack;
         let gone = tracks[i];
         tracks.splice(i, 1);
+        cancelAnalysis(gone);
+        pendingResults.delete(gone);
         // 删曲目顺手清掉它的歌词存档；同一文件还有别的条目在用就保留
         if (window.Lyrics) Lyrics.dropTrack(gone);
         if (!tracks.length) {
@@ -527,9 +529,7 @@
         audio.pause();
         currentTrack = index;
         saveState();
-        let t = tracks[index],
-          file = t.file,
-          m = t.meta || {};
+        const t = tracks[index], file = t.file;
         const selectionToken = analysisToken;
         const stillSelected = () =>
           tracks[currentTrack] === t && analysisToken === selectionToken;
@@ -567,32 +567,14 @@
         document.querySelector(".visual").classList.add("ready");
         draw();
         renderPlaylist();
-        if (t.metaPromise)
-          t.metaPromise.then(() => {
-            if (stillSelected()) {
-              $("#trackName").textContent = trackTitle(t);
-              $("#trackInfo").textContent = metaLine(t);
-            }
-          });
-        if (t.maxHz) {
-          lockedMaxHz = t.maxHz;
-          $("#play").disabled = false;
-          if (autoplay) playCurrent();
-        } else {
+        if (!t.maxHz) {
           $("#play").disabled = true;
-          if (t.analysisPromise)
-            t.analysisPromise.then(() => {
-              if (stillSelected()) {
-                lockedMaxHz = t.maxHz || 16000;
-                $("#play").disabled = false;
-                if (autoplay) playCurrent();
-              }
-            });
-          else
-            analyzeTrack(t, true).then(() => {
-              if (autoplay && stillSelected()) playCurrent();
-            });
+          await t.analysisPromise;
+          if (!stillSelected()) return;
         }
+        lockedMaxHz = t.maxHz || 16000;
+        $("#play").disabled = false;
+        if (autoplay) playCurrent();
       }
       async function playCurrent() {
         if (!audio.src) return;

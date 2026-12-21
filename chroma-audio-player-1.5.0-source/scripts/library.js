@@ -68,6 +68,45 @@
       }
       $("#retryPlaylist").onclick = () => saveLibrary();
 
+      // 分析结果可以重建，独立写入，避免缓存失败阻塞歌单或反复改写顺序。
+      // 算法或标签解析规则变化时递增版本。空对象表示文件确实没有标签。
+      const ANALYSIS_VERSION = 1;
+      const pendingResults = new Map();
+      function readAnalysis(record) {
+        if (record?.version !== ANALYSIS_VERSION) return { meta: null, maxHz: null };
+        const { meta, maxHz } = record;
+        const validMeta = meta && typeof meta === "object" && !Array.isArray(meta) &&
+          Object.values(meta).every((value) => typeof value === "string");
+        return {
+          meta: validMeta ? meta : null,
+          maxHz: Number.isFinite(maxHz) && maxHz >= 4500 && maxHz <= 20000 ? maxHz : null,
+        };
+      }
+      function cacheAnalysis(track, maxHz) {
+        pendingResults.set(track, { version: ANALYSIS_VERSION, maxHz, meta: track.meta });
+        flushAnalysisCache();
+      }
+      async function flushAnalysisCache() {
+        if (!pendingResults.size) return;
+        try {
+          const db = await dbReady;
+          // 首次导入可能比解码耗时，等音频事务提交后再写缓存。
+          if (librarySaving || libraryError || !pendingResults.size) return;
+          const tx = db.transaction("assets", "readwrite");
+          const store = tx.objectStore("assets");
+          tx.onabort = () => console.warn("Analysis cache write aborted", tx.error);
+          for (const [track, result] of pendingResults) {
+            if (savedFiles.get("audio:" + track.id) === track.file)
+              store.put(result, "analysis:" + track.id);
+          }
+          pendingResults.clear();
+          tx.commit?.();
+        } catch (error) {
+          pendingResults.clear();
+          console.warn("Analysis cache unavailable", error);
+        }
+      }
+
       // 同一事务内更新清单、加入新文件、清除移除的文件。排序只写清单。
       function writeLibrary(db) {
         const files = new Map();
@@ -89,7 +128,9 @@
               if (savedFiles.get(key) !== file) store.put(file, key);
             }
             for (const key of savedFiles.keys()) {
-              if (!files.has(key)) store.delete(key);
+              if (files.has(key)) continue;
+              store.delete(key);
+              if (key.startsWith("audio:")) store.delete("analysis:" + key.slice(6));
             }
             store.put({ v: 3, items }, "playlist");
             tx.commit?.();
@@ -125,6 +166,7 @@
           clearTimeout(timer);
           showSaving = false;
           librarySaving = false;
+          if (!libraryError) flushAnalysisCache();
           renderLibraryStatus();
         }
       }
@@ -141,6 +183,7 @@
           const store = tx.objectStore("assets");
           const request = store.get("playlist");
           const files = new Map();
+          const results = new Map();
           tx.onabort = () => reject(tx.error || new Error("Playlist read aborted"));
           request.onsuccess = () => {
             const data = request.result;
@@ -152,14 +195,16 @@
             for (const item of data.items) {
               read("audio:" + item.id);
               if (item.hasLrc) read("lrc:" + item.id);
+              const cached = store.get("analysis:" + item.id);
+              cached.onsuccess = () => results.set(item.id, cached.result);
             }
           };
-          tx.oncomplete = () => resolve({ data: request.result, files });
+          tx.oncomplete = () => resolve({ data: request.result, files, results });
         });
       }
 
       async function restoreLibrary() {
-        const { data, files } = await readLibrary(await dbReady);
+        const { data, files, results } = await readLibrary(await dbReady);
         if (!data) return;
         // v1 为裸 File[]，v2 为内嵌 file 和 lrc 的记录数组。只迁移一次。
         const old = Array.isArray(data);
@@ -171,9 +216,8 @@
         savedFiles = files;
         tracks = records.filter((r) => r && isAudio(r.file)).map((r) => ({
           file: r.file,
-          maxHz: null,
-          meta: {},
-          analyzing: true,
+          ...readAnalysis(results.get(r.id)),
+          analyzing: false,
           id: r.id || "",
           origin: r.origin || "file",
           relPath: r.relPath || "",
@@ -186,6 +230,6 @@
         if (old) saveLibrary();
         const selected = tracks.findIndex((t) => t.id === savedState.currentTrackId);
         const index = Number.isInteger(savedState.currentTrack) ? savedState.currentTrack : 0;
-        analyzeQueue(0, tracks.length);
+        queueAnalysis(tracks);
         selectTrack(selected >= 0 ? selected : Math.max(0, Math.min(index, tracks.length - 1)));
       }

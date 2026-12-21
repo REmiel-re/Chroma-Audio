@@ -312,105 +312,136 @@
         }
         return m;
       }
-      function parseMeta(file) {
-        return file
-          .arrayBuffer()
-          .then((buf) => {
-            let m = parseID3(buf),
-              ext = file.name.split(".").pop().toLowerCase();
-            if (!Object.keys(m).length && /^(m4a|mp4|aac)$/.test(ext))
-              m = parseMp4Meta(buf);
-            if (!Object.keys(m).length && /^(flac|ogg|oga|opus)$/.test(ext))
-              m = parseVorbisComments(buf);
-            if (!Object.keys(m).length && /^(wav|wave)$/.test(ext))
-              m = parseWavInfo(buf);
-            return m;
-          })
-          .catch(() => ({}));
+      // 在 decodeAudioData 接管缓冲区之前读取标签，每首只读一次完整文件。
+      function parseMeta(file, buf) {
+        let m = parseID3(buf);
+        const ext = file.name.split(".").pop().toLowerCase();
+        if (!Object.keys(m).length && /^(m4a|mp4|aac)$/.test(ext))
+          m = parseMp4Meta(buf);
+        if (!Object.keys(m).length && /^(flac|ogg|oga|opus)$/.test(ext))
+          m = parseVorbisComments(buf);
+        if (!Object.keys(m).length && /^(wav|wave)$/.test(ext))
+          m = parseWavInfo(buf);
+        return m;
       }
-      async function analyzeTrack(track, updateUI = false) {
-        if (updateUI) {
-          $("#play").disabled = true;
+
+      function measureMaxHz(buffer) {
+        const n = 4096,
+          ch = buffer.getChannelData(0),
+          sum = new Float64Array(n / 2),
+          windows = Math.min(
+            28,
+            Math.max(8, Math.floor(buffer.duration / 3)),
+          );
+        for (let w = 0; w < windows; w++) {
+          let center = Math.floor(((w + 0.5) / windows) * ch.length),
+            start = Math.max(0, Math.min(ch.length - n, center - n / 2)),
+            frame = new Float64Array(n);
+          for (let i = 0; i < n && start + i < ch.length; i++)
+            frame[i] = ch[start + i];
+          let mag = fftMagnitudes(frame);
+          for (let i = 1; i < mag.length; i++) sum[i] += mag[i];
         }
+        let total = 0;
+        for (let i = 1; i < sum.length; i++) total += sum[i];
+        let cumulative = 0,
+          last = 1,
+          cut = total * 0.997;
+        for (let i = 1; i < sum.length; i++) {
+          cumulative += sum[i];
+          if (cumulative < cut) last = i;
+        }
+        let hz = (last * buffer.sampleRate) / n,
+          maxHz = Math.max(4500, Math.min(20000, Math.ceil(hz / 500) * 500));
+        return maxHz;
+      }
+
+      function updateTrackMeta(track) {
+        const index = tracks.indexOf(track);
+        if (index < 0) return;
+        // 只改对应行，后台解析不重建整个列表，也不会打断拖动。
+        const row = playlistEl.querySelector(`[data-i="${index}"]`);
+        if (row) {
+          row.querySelector(".playlist-name").textContent = trackTitle(track);
+          row.querySelector(".playlist-meta").textContent = metaLine(track);
+        }
+        if (index === currentTrack) {
+          $("#trackName").textContent = trackTitle(track);
+          $("#trackInfo").textContent = metaLine(track);
+        }
+      }
+
+      async function analyzeTrack(track) {
+        let maxHz = track.maxHz;
         try {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) throw Error();
-          const temp = new AC(),
-            buffer = await temp.decodeAudioData(await track.file.arrayBuffer());
-          await temp.close();
-          const n = 4096,
-            ch = buffer.getChannelData(0),
-            sum = new Float64Array(n / 2),
-            windows = Math.min(
-              28,
-              Math.max(8, Math.floor(buffer.duration / 3)),
-            );
-          for (let w = 0; w < windows; w++) {
-            let center = Math.floor(((w + 0.5) / windows) * ch.length),
-              start = Math.max(0, Math.min(ch.length - n, center - n / 2)),
-              frame = new Float64Array(n);
-            for (let i = 0; i < n && start + i < ch.length; i++)
-              frame[i] = ch[start + i];
-            let mag = fftMagnitudes(frame);
-            for (let i = 1; i < mag.length; i++) sum[i] += mag[i];
+          const bytes = await track.file.arrayBuffer();
+          if (!tracks.includes(track)) return;
+          if (!track.meta) {
+            try {
+              track.meta = parseMeta(track.file, bytes);
+            } catch (error) {
+              // 解析异常时保留文件名，下次恢复单独重试标签解析。
+              console.warn("Metadata unavailable", error);
+            }
+            if (track.meta) updateTrackMeta(track);
           }
-          let total = 0;
-          for (let i = 1; i < sum.length; i++) total += sum[i];
-          let cumulative = 0,
-            last = 1,
-            cut = total * 0.997;
-          for (let i = 1; i < sum.length; i++) {
-            cumulative += sum[i];
-            if (cumulative < cut) last = i;
+          if (!maxHz) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            const temp = new AC();
+            try {
+              const decoded = await temp.decodeAudioData(bytes);
+              if (!tracks.includes(track)) return;
+              maxHz = measureMaxHz(decoded);
+            } finally {
+              await temp.close();
+            }
           }
-          let hz = (last * buffer.sampleRate) / n,
-            maxHz = Math.max(4500, Math.min(20000, Math.ceil(hz / 500) * 500));
-          if (!tracks.includes(track)) return maxHz;
-          track.maxHz = maxHz;
+        } catch (error) {
+          if (tracks[currentTrack] === track && !maxHz) toast(tr("analysisFallback"));
+        } finally {
           track.analyzing = false;
-          if (updateUI && tracks[currentTrack] === track) {
-            lockedMaxHz = maxHz;
-            $("#play").disabled = false;
+          if (tracks.includes(track)) {
+            // 16000 仅作本次失败时的临时值，成功测得的 16000 则正常缓存。
+            track.maxHz = maxHz || 16000;
+            if (maxHz || track.meta) cacheAnalysis(track, maxHz);
           }
-          renderPlaylist();
-          return maxHz;
-        } catch (e) {
-          let maxHz = 16000;
-          if (!tracks.includes(track)) return maxHz;
-          track.maxHz = maxHz;
-          track.analyzing = false;
-          if (updateUI && tracks[currentTrack] === track) {
-            lockedMaxHz = maxHz;
-            $("#play").disabled = false;
-            toast(tr("analysisFallback"));
-          }
-          renderPlaylist();
-          return maxHz;
         }
       }
-      function analyzeQueue(startIndex, count) {
-        for (let i = startIndex; i < startIndex + count; i++) {
-          let t = tracks[i];
-          if (!t) continue;
-          t.analyzing = true;
-          t.metaPromise = parseMeta(t.file).then((m) => {
-            if (tracks.includes(t)) {
-              t.meta = m;
-              renderPlaylist();
-              if (tracks[currentTrack] === t) {
-                $("#trackName").textContent = trackTitle(t);
-                $("#trackInfo").textContent = metaLine(t);
-              }
-            }
-          });
-          t.analysisPromise = Promise.all([
-            t.metaPromise,
-            analyzeTrack(t, false),
-          ]).then(() => {
-            if (tracks[currentTrack] === t) {
-              lockedMaxHz = t.maxHz || 16000;
-              $("#play").disabled = false;
-            }
+
+      // 按曲目对象排队，拖动排序不改变任务归属。所有导入批次共享两个名额。
+      const ANALYSIS_LIMIT = 2;
+      const analysisQueue = new Map();
+      let runningAnalyses = 0;
+
+      function queueAnalysis(list) {
+        for (const track of list) {
+          if (track.analyzing || (track.maxHz && track.meta)) continue;
+          track.analyzing = true;
+          track.analysisPromise = new Promise((resolve) => analysisQueue.set(track, resolve));
+        }
+        // 本轮导入或恢复先完成 selectTrack，再优先处理选中项。
+        queueMicrotask(runAnalysisQueue);
+      }
+
+      function cancelAnalysis(track) {
+        const resolve = analysisQueue.get(track);
+        if (!resolve) return;
+        analysisQueue.delete(track);
+        track.analyzing = false;
+        resolve();
+      }
+
+      function runAnalysisQueue() {
+        while (runningAnalyses < ANALYSIS_LIMIT && analysisQueue.size) {
+          const selected = tracks[currentTrack];
+          const track = analysisQueue.has(selected) ? selected : analysisQueue.keys().next().value;
+          const resolve = analysisQueue.get(track);
+          analysisQueue.delete(track);
+          runningAnalyses++;
+          analyzeTrack(track).finally(() => {
+            runningAnalyses--;
+            resolve();
+            runAnalysisQueue();
           });
         }
       }
