@@ -1,11 +1,10 @@
-# Chroma Audio Player 1.4.0 — modular source
+# Chroma Audio Player 1.5.0 — Library & Appearance
 
-Browser-only player built from the 1.3.0 single-file release, extended with a
-synced lyrics overlay. 1.4.0 adds LRC binding, lyric/audio duration checks and a
-ring shift that makes room for the lyrics; playback, metadata, playlist, gapless
-and visualizer code from 1.3.0 remain unchanged. No backend required.
+Chroma Audio is a customizable music player with synchronized lyrics, an
+equalizer and two visualizer modes. The release combines the template,
+styles and scripts into one HTML file.
 
-## What's new in 1.4.0
+## Features
 
 - **Lyrics overlay** — LRC files are matched by file name when dropped together
   with the audio, can be dropped individually, or picked from the appearance
@@ -20,9 +19,17 @@ and visualizer code from 1.3.0 remain unchanged. No backend required.
   saved by different editors load without manual conversion.
 - **Duration check** — the last timestamp is compared against the audio duration
   and a mismatch is reported in the drawer, without blocking playback.
-- **Lyrics cache** — parsed lyrics are kept in `localStorage` per audio
-  fingerprint, pruned to a bounded size, and evicted oldest-first when the quota
-  is hit.
+- **Folder import** — each track has a stable ID. A single matching LRC file
+  from the same directory is stored with the track in IndexedDB. The bounded
+  lyrics cache in `localStorage` uses record IDs and migrates old fingerprints.
+- **Playlist storage** — edits update an ordered manifest. Audio and LRC
+  files are stored separately, so reordering never rewrites them.
+- **Analysis cache** — the player stores tags and the measured frequency
+  range under `analysis:<track ID>` in IndexedDB. Two analysis jobs can run
+  concurrently. Increase `ANALYSIS_VERSION` in `scripts/library.js` after
+  changing tag parsing or frequency measurement.
+- **Appearance** — photo colors are offered as swatches. Hover or focus
+  the visualizer options to preview their motion.
 - **Tab title** — the document title and `mediaSession` metadata follow playback,
   so system media controls show the current track.
 
@@ -38,7 +45,8 @@ and visualizer code from 1.3.0 remain unchanged. No backend required.
 - `styles/spectrum.css` — spectrum comparison panel
 - `styles/lyrics.css` — lyrics layer, drawer scrollbar, and their responsive rules
 - `styles/responsive.css` — mobile rules and final UI refinements
-- `scripts/core.js` — shared state, storage, utilities, and translations
+- `scripts/core.js` — shared state, preferences, utilities and translations
+- `scripts/library.js` — IndexedDB, migration, playlist saves and analysis cache
 - `scripts/audio-analysis.js` — audio graph, metadata, and track analysis
 - `scripts/playlist.js` — files, playlist, selection, and gapless playback
 - `scripts/player.js` — transport controls, equalizer, spectrum, and visualizer
@@ -69,4 +77,16 @@ node build.mjs
 
 The output is written to `chroma-audio-player-release-1.4.0.bundled.html`. The
 version string in the footer comes from `const version` at the top of
-`build.mjs`, so bumping a release only needs that one line.
+`build.mjs`. Copy the bundle to `../index.html` to update the main entry.
+
+## Browser tests
+
+Run the following from this source directory with Node.js, Playwright and
+Edge installed. The tests use an isolated browser and temporary audio files.
+Set `BROWSER_CHANNEL=chrome` to use Chrome. The player and the build have
+no Playwright dependency.
+
+```sh
+node ../tests/playlist.cjs
+node ../tests/playlist.cjs page.template.html
+```

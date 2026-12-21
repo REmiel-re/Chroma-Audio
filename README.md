@@ -9,7 +9,8 @@ A browser music player with real-time spectrum visualization, a 10-band equalize
 ### ✨ Features
 
 - **Drag & drop** to load audio, or open via file picker
-- **Playlist** with sequential playback
+- **Playlist** with folder import, drag-to-reorder and automatic saving
+- **Cached track information** and frequency analysis for faster reopening
 - **Synced lyrics** from local `.lrc` files, with auto pairing and manual binding
 - **Real-time spectrum visualization**, ring and level-ribbon modes
 - **Before/after spectrum comparison**, showing the effect of the equalizer
@@ -30,11 +31,15 @@ The project itself started as a tiny HTML test for extracting the dominant color
 
 #### Playlist
 
-Load multiple audio files at once via the file picker or by dragging them onto the window. Tracks are managed in a list and play in order automatically.
+Open Playlist and click + to add tracks, or use the folder icon to import music from a folder and its subfolders. Drag a track to change its position. The browser remembers the edited list and the selected track. If you see “Saving…”, wait for it to finish before closing the page. Edit the playlist in one tab at a time.
+
+The player saves track tags and frequency ranges in IndexedDB. It analyzes up to two tracks at a time and gives the selected track priority. On later visits it reuses saved results. Clearing site data also removes the playlist and cache.
 
 #### Lyrics
 
-Drop a `.lrc` file together with the audio and it binds by name; a single lyric file can also be dragged onto the window or picked from the appearance drawer. UTF-8 and GB18030 are detected automatically, and the drawer shows which file is bound. Three lines are shown at a time — previous, current, next — sliding as the song moves on, with the current line highlighted. Lines too long for the frame are scaled down instead of being cut off. If the lyric sheet ends noticeably earlier or later than the audio, the status line reports the offset. In ring mode the ring shifts left so the right half belongs to the lyrics.
+For an album, use folder import. Keep `Song.flac` and `Song.lrc` in the same folder. The player saves each unique match even before you play the track. If several files match, choose one manually in settings.
+
+You can also drop lyrics with audio or bind a file manually. Keep the original files, since manually bound lyrics use a limited cache and older entries may be removed. The player detects UTF-8 and GB18030, highlights the current line between the previous and next lines, and reports timing differences. In ring mode the lyrics appear to the right of the visualizer.
 
 #### Spectrum Visualization
 
@@ -74,15 +79,15 @@ In fullscreen mode, the current version exits only via the Esc key, which follow
 
 ### 🚀 Usage
 
-Open the HTML file in any modern browser such as Chrome, Edge, Firefox or Safari. Drag audio files onto the window or click the open button, then enjoy.
+Open [index.html](index.html) in a modern browser. Drag audio files onto the window or open Playlist at the top left to add tracks or a folder.
 
 ### 🧩 Source Code
 
-The single-file release is built from a modular source tree in [`chroma-audio-player-1.5.0-source/`](chroma-audio-player-1.5.0-source/), split by responsibility:
+The single-file release is built from the [1.5.0 source tree](chroma-audio-player-1.5.0-source/).
 
 - `page.template.html` — page structure and SVG icons
 - `styles/` — base, player, appearance, equalizer, playlist, spectrum, responsive, lyrics CSS
-- `scripts/` — core, audio-analysis, playlist, player, interface, appearance, lyrics, drawer-scroll, tab-title, ring-shift JS
+- `scripts/` — core, library, audio-analysis, playlist, player, interface, appearance, lyrics, drawer-scroll, tab-title, ring-shift JS
 - `build.mjs` — combines the source files into the single-file distributable
 
 After editing, rebuild with:
@@ -92,7 +97,7 @@ cd chroma-audio-player-1.5.0-source
 node build.mjs
 ```
 
-Then copy the generated `chroma-audio-player-release-1.4.0.bundled.html` over `index.html` to publish. The build output is byte-identical to the published file.
+Copy the generated `chroma-audio-player-release-1.4.0.bundled.html` to the project root as `index.html`. See the [source guide](chroma-audio-player-1.5.0-source/README.md) for browser tests.
 
 ### 🤖 Development Note
 
@@ -109,7 +114,9 @@ This project is an AI-assisted creation. The author provided the product ideas, 
 
 Built through iterative development with AI, from early betas to the current release series. The newest version always lives in `index.html`; older versions are archived in the `archive/` directory. Version milestones are marked with git tags.
 
-**1.4.0** adds synced lyrics: local `.lrc` files paired by name with automatic encoding detection, a three-line scrolling overlay, duration verification, and a leftward ring shift in ring mode that frees the right half for lyrics.
+**1.5.0 · Library & Appearance** adds folder import with same-directory LRC pairing, saves playlist edits and reuses track tags and spectrum analysis. Preview the visualizer modes in settings and choose which photo color to apply.
+
+**[1.4.0](archive/chroma-audio-player-release-1.4.0.html)** introduced synchronized lyrics, automatic encoding detection, duration checks and a three-line overlay alongside the ring.
 
 Starting from version 1.2.8, the code is formatted with proper line breaks; earlier versions were written in a compressed single-line style.
 
@@ -128,7 +135,8 @@ The author is not a front-end developer — this project is an AI-assisted creat
 ### ✨ 功能特性
 
 - **拖拽载入**音频，或通过文件选择器打开
-- **播放列表**与顺序播放
+- **播放列表**支持文件夹导入、拖动排序和自动保存
+- **曲目信息与频谱分析缓存**，再次打开时复用已有结果
 - **同步歌词**，支持本地 `.lrc` 自动配对与手动绑定
 - **实时频谱可视化**，环形与电平带两种模式
 - **频谱对比**，直观显示均衡器效果
@@ -149,11 +157,15 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 #### 播放列表
 
-通过文件选择器一次选择多个音频文件，或直接拖入窗口。曲目在列表中统一管理，自动按顺序播放。
+打开左上角的「播放列表」，点击「+」添加音频，或点击文件夹图标导入整个文件夹及其子目录。拖动曲目即可调整顺序，浏览器会记住编辑后的列表和当前选中的曲目。看到「保存中…」时，请等保存完成再关闭页面。建议一次只在一个标签页编辑歌单。
+
+播放器会将歌曲标签和频谱分析结果保存在浏览器的 IndexedDB 中。首次导入时最多同时分析两首，优先处理当前选中的歌曲。再次打开时会复用已有结果。清除站点数据也会清除歌单和缓存。
 
 #### 歌词
 
-把 `.lrc` 和音频一起拖入，会按文件名自动配对；也可以单独拖一个歌词文件进窗口，或在设置里手动绑定。UTF-8 与 GB18030 自动识别，设置里会显示当前绑定的是哪个文件。画面同时显示三行——上一句、当前句、下一句——随播放滑动，当前句高亮。超出行宽的长句会自动缩小字号而不是被截断。当歌词结尾与音频长度明显对不上时，状态栏会给出时长偏差。环形模式下圆环左移，右半边留给歌词。
+批量导入专辑时，建议使用文件夹图标。把 `歌曲名.flac` 和 `歌曲名.lrc` 放在同一目录，播放器会自动配对。即使歌曲还没播放过，重新打开后也能读取配好的歌词。遇到多份同名歌词时，可在设置中手动选择。
+
+也可以把歌词和音频一起拖入窗口，或在设置里手动绑定。手动绑定的歌词使用容量有限的缓存，较早的记录可能被清理，请保留原文件。播放器会自动识别 UTF-8 和 GB18030 编码，同时显示上一句、当前句和下一句，高亮当前句，并在歌词和音频时长明显不符时提示偏差。环形模式下，歌词位于圆环右侧。
 
 #### 频谱可视化
 
@@ -193,15 +205,15 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 ### 🚀 使用方法
 
-用任意现代浏览器打开 HTML 文件即可，如 Chrome、Edge、Firefox、Safari。将音频文件拖入窗口或点击打开按钮即可播放。
+用现代浏览器打开 [index.html](index.html)，将音频文件拖入窗口，或打开左上角的「播放列表」添加歌曲或文件夹。
 
 ### 🧩 源码（模块化）
 
-单文件发布版由模块化源码 [`chroma-audio-player-1.5.0-source/`](chroma-audio-player-1.5.0-source/) 构建而来，按职责拆分：
+单文件发行版由 [1.5.0 模块化源码](chroma-audio-player-1.5.0-source/) 构建。
 
 - `page.template.html` — 页面结构与 SVG 图标
 - `styles/` — 基础、播放器、外观、均衡器、播放列表、频谱、响应式、歌词样式
-- `scripts/` — core、音频分析、播放列表、播放器、交互、外观、歌词、抽屉滚动条、标签页标题、环心偏移脚本
+- `scripts/` — 共享状态、曲库存储、音频分析、播放列表、播放器、交互、外观、歌词、抽屉滚动条、标签页标题、环心偏移脚本
 - `build.mjs` — 将源码打包为单文件发布版
 
 修改源码后重新构建：
@@ -211,7 +223,7 @@ cd chroma-audio-player-1.5.0-source
 node build.mjs
 ```
 
-再将生成的 `chroma-audio-player-release-1.4.0.bundled.html` 覆盖根目录 `index.html` 即可发布。构建产物与发布版逐字节一致。
+将生成的 `chroma-audio-player-release-1.4.0.bundled.html` 复制为项目根目录的 `index.html`。浏览器测试步骤见[源码说明](chroma-audio-player-1.5.0-source/README.md)。
 
 ### 🤖 开发说明
 
@@ -228,7 +240,9 @@ node build.mjs
 
 通过与 AI 的迭代开发构建，从早期 Beta 到当前 Release 系列。最新版本始终位于 `index.html`，旧版本归档在 `archive/` 目录。版本里程碑以 Git Tag 标记。
 
-**1.4.0** 加入同步歌词：本地 `.lrc` 按文件名配对并自动识别编码，三行滚动显示，带时长校验；环形模式下圆环左移，把右半边留给歌词。
+**1.5.0 · 曲库与外观** 支持导入文件夹并配对同目录下的同名 LRC，保存歌单编辑结果，复用歌曲标签和频谱分析结果。设置中可以预览可视化效果，也可以自行选择照片提取色。
+
+**[1.4.0](archive/chroma-audio-player-release-1.4.0.html)** 加入同步歌词、编码识别和时长校验，支持三行滚动显示。环形模式下圆环左移，为歌词留出空间。
 
 自 1.2.8 起代码改为规范化换行排版，此前版本为压缩的单行格式。
 
