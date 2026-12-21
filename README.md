@@ -78,7 +78,7 @@ Open the HTML file in any modern browser such as Chrome, Edge, Firefox or Safari
 
 ### 🧩 Source Code
 
-The single-file release is built from a modular source tree in [`chroma-audio-player-1.4.0-source/`](chroma-audio-player-1.4.0-source/), split by responsibility:
+The single-file release is built from a modular source tree in [`chroma-audio-player-1.5.0-source/`](chroma-audio-player-1.5.0-source/), split by responsibility:
 
 - `page.template.html` — page structure and SVG icons
 - `styles/` — base, player, appearance, equalizer, playlist, spectrum, responsive, lyrics CSS
@@ -88,7 +88,7 @@ The single-file release is built from a modular source tree in [`chroma-audio-pl
 After editing, rebuild with:
 
 ```sh
-cd chroma-audio-player-1.4.0-source
+cd chroma-audio-player-1.5.0-source
 node build.mjs
 ```
 
@@ -197,7 +197,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 ### 🧩 源码（模块化）
 
-单文件发布版由模块化源码 [`chroma-audio-player-1.4.0-source/`](chroma-audio-player-1.4.0-source/) 构建而来，按职责拆分：
+单文件发布版由模块化源码 [`chroma-audio-player-1.5.0-source/`](chroma-audio-player-1.5.0-source/) 构建而来，按职责拆分：
 
 - `page.template.html` — 页面结构与 SVG 图标
 - `styles/` — 基础、播放器、外观、均衡器、播放列表、频谱、响应式、歌词样式
@@ -207,7 +207,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 修改源码后重新构建：
 
 ```sh
-cd chroma-audio-player-1.4.0-source
+cd chroma-audio-player-1.5.0-source
 node build.mjs
 ```
 
