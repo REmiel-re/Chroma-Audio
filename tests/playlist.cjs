@@ -1,0 +1,288 @@
+// Development-only smoke test. Run with Node and Playwright, using an isolated browser.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { chromium } = require("playwright");
+
+function silentWav(size = 88244) {
+  const wav = Buffer.alloc(size);
+  wav.write("RIFF");
+  wav.writeUInt32LE(size - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(44100, 24);
+  wav.writeUInt32LE(88200, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(size - 44, 40);
+  return wav;
+}
+
+async function testAnalysis(browser, url) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const stats = window.stats = { reads: [], decodes: 0, active: 0, peak: 0 };
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = function () {
+      if (this.name.endsWith(".wav")) stats.reads.push(this.name);
+      return read.call(this);
+    };
+    const decode = AudioContext.prototype.decodeAudioData;
+    AudioContext.prototype.decodeAudioData = async function (bytes) {
+      stats.decodes++;
+      stats.peak = Math.max(stats.peak, ++stats.active);
+      try {
+        if (window.hold) await window.hold;
+        if (window.failOnce) {
+          window.failOnce = false;
+          throw new Error("Simulated decoder failure");
+        }
+        return await decode.call(this, bytes);
+      } finally {
+        stats.active--;
+      }
+    };
+  });
+  const idle = async () => {
+    await page.waitForFunction(() => !restoring && !librarySaving && !libraryError &&
+      !runningAnalyses && !analysisQueue.size && tracks.every((t) => !t.analyzing));
+    // A following read waits for any previously queued cache writes.
+    await page.evaluate(() => dbGet("playlist"));
+    return page.evaluate(() => window.stats);
+  };
+  const refresh = async () => {
+    await page.reload();
+    return idle();
+  };
+  const song = (name) => {
+    const tag = Buffer.alloc(16);
+    tag.write("INAM");
+    tag.writeUInt32LE(8, 4);
+    tag.write("Title " + name, 8);
+    const buffer = Buffer.concat([silentWav(), tag]);
+    buffer.writeUInt32LE(buffer.length - 8, 4);
+    return { name: name + ".wav", mimeType: "audio/wav", buffer };
+  };
+  await page.goto(url);
+  await idle();
+  await page.evaluate(() => { window.hold = new Promise((r) => { window.release = r; }); });
+  await page.setInputFiles("#audioInput", ["A", "B", "C", "D", "E", "F"].map(song));
+  await page.waitForFunction(() => window.stats.active === 2);
+  await page.evaluate(() => { selectTrack(5); window.release(); });
+  const cold = await idle();
+  assert.equal(cold.peak, 2);
+  assert.equal(cold.reads[2], "F.wav");
+  assert.equal(cold.reads.length, 6);
+  assert.equal(cold.decodes, 6);
+  const view = () => page.evaluate(() => tracks.map((t) => [t.id, t.meta.title, t.maxHz]));
+  const expected = await view();
+  const warm = await refresh();
+  assert.deepEqual(await view(), expected);
+  assert.equal(await page.textContent("#trackName"), "Title F");
+  assert.equal(await page.isDisabled("#play"), false);
+  assert.deepEqual(warm.reads, []);
+  assert.equal(warm.decodes, 0);
+  console.log("PASS  analysis cold / warm", cold, warm);
+
+  await page.evaluate(async () => {
+    const key = "analysis:" + tracks[3].id;
+    await dbSet(key, { ...await dbGet(key), version: -1 });
+  });
+  const stale = await refresh();
+  assert.deepEqual(stale.reads, ["D.wav"]);
+  assert.equal(stale.decodes, 1);
+  assert.deepEqual(await view(), expected);
+  await page.evaluate(() => { window.failOnce = true; });
+  await page.setInputFiles("#audioInput", song("G"));
+  const added = await idle();
+  assert.deepEqual(added.reads, ["D.wav", "G.wav"]);
+  assert.equal(await page.evaluate(() => tracks.at(-1).maxHz), 16000);
+  assert.equal(await page.evaluate(async () => (await dbGet("analysis:" + tracks.at(-1).id)).maxHz), null);
+  const retry = await refresh();
+  assert.deepEqual(retry.reads, ["G.wav"]);
+  assert.equal(retry.decodes, 1);
+  assert.equal((await refresh()).decodes, 0);
+  console.log("PASS  selective version invalidation, new tracks, fallback and retry");
+
+  await page.evaluate(() => { window.hold = new Promise((r) => { window.release = r; }); });
+  await page.setInputFiles("#audioInput", ["H", "I", "J"].map(song));
+  await page.waitForFunction(() => window.stats.active === 2 && !librarySaving);
+  const removed = await page.evaluate(() => {
+    const ids = [tracks[7].id, tracks[9].id];
+    removeTrack(9);
+    removeTrack(7);
+    window.release();
+    return ids;
+  });
+  const finalStats = await idle();
+  assert.equal(finalStats.decodes, 2);
+  for (const id of removed) {
+    assert.equal(await page.evaluate((id) => dbGet("analysis:" + id), id), undefined);
+  }
+  assert.equal((await refresh()).decodes, 0);
+  assert.equal(await page.evaluate(() => tracks.at(-1).meta.title), "Title I");
+  assert.deepEqual(errors, []);
+  console.log("PASS  removal while decoding and queued");
+  await page.close();
+}
+
+async function run() {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chroma-playlist-"));
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.writes = [];
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value, key) {
+        window.writes.push(key);
+        const request = put.call(this, value, key);
+        if (window.abortNext && key === "playlist") {
+          window.abortNext = false;
+          this.transaction.abort();
+        }
+        return request;
+      };
+    });
+    const loaded = () => page.waitForFunction(() => !restoring && !librarySaving);
+    const saved = () => page.waitForFunction(() => !librarySaving && !libraryError);
+    const snapshot = () => page.evaluate(() => ({
+      selected: tracks[currentTrack]?.id,
+      list: tracks.map((t) => [t.id, t.relPath, t.file.name, t.lrcFile?.name, t.noLyrics]),
+    }));
+    async function reloadAndCheck() {
+      await page.waitForFunction(() => tracks.every((t) => !t.analyzing));
+      await page.evaluate(() => dbGet("playlist"));
+      const before = await snapshot();
+      await page.reload();
+      await loaded();
+      assert.deepEqual(await snapshot(), before);
+      assert.deepEqual(await page.evaluate(() => window.writes), []);
+    }
+    for (const name of ["A", "B"]) {
+      const album = path.join(dir, name);
+      fs.mkdirSync(album);
+      for (const song of ["Same", name]) {
+        fs.writeFileSync(path.join(album, song + ".wav"), silentWav(4 * 1024 * 1024));
+        fs.writeFileSync(path.join(album, song + ".lrc"), "[00:00.00]" + name + song);
+      }
+    }
+    const target = process.argv[2] || path.join(__dirname, "..", "index.html");
+    await page.goto(pathToFileURL(path.resolve(target)).href);
+    await loaded();
+    assert.match(await page.innerText("#empty"), /播放列表.*\+/);
+    await page.click("#langBtn");
+    assert.match(await page.innerText("#empty"), /Playlist.*\+/);
+    await page.click("#langBtn");
+    await page.setInputFiles("#folderInput", path.join(dir, "A"));
+    await saved();
+    await page.setInputFiles("#folderInput", path.join(dir, "B"));
+    await page.waitForFunction(() => tracks.length === 4 && tracks.every((t) => !t.analyzing));
+    await page.click("#playlistBtn");
+    await page.locator(".playlist-item").nth(1).click();
+    await page.locator(".remove-track").first().click();
+    await saved();
+    await page.evaluate(() => { window.writes = []; });
+    const rows = page.locator(".playlist-item");
+    const box = await rows.last().boundingBox();
+    const first = await rows.first().boundingBox();
+    const lastId = (await snapshot()).list.at(-1)[0];
+    await page.mouse.move(box.x + 60, box.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 60, first.y + 4, { steps: 12 });
+    await page.mouse.up();
+    await saved();
+    const after = await snapshot();
+    assert.equal(after.list.length, 3);
+    assert.equal(after.list[0][0], lastId);
+    assert.deepEqual(await page.evaluate(() => window.writes), ["playlist"]);
+    await reloadAndCheck();
+    assert.equal(await page.evaluate(async () => {
+      for (const t of tracks) {
+        if ((await t.file.arrayBuffer()).byteLength !== 4 * 1024 * 1024) return false;
+        if (!(await t.lrcFile.text()).includes(t.relPath[0] + trackTitle(t))) return false;
+      }
+      return true;
+    }), true);
+    console.log("PASS  folder import, removal, pointer drag, selected ID, LRC and read-only reload");
+
+    await page.evaluate(() => Lyrics.removeForCurrent());
+    await saved();
+    await reloadAndCheck();
+    assert.ok(await page.evaluate(() => tracks[currentTrack].noLyrics && !tracks[currentTrack].lrcFile));
+    await page.evaluate(() => { window.abortNext = true; });
+    await page.setInputFiles("#audioInput", path.join(dir, "A", "A.wav"));
+    await page.waitForFunction(() => libraryError);
+    assert.equal(await page.evaluate(async () => (await dbGet("playlist")).items.length), 3);
+    await page.click("#playlistBtn");
+    await page.click("#retryPlaylist");
+    await saved();
+    assert.equal((await snapshot()).list.length, 4);
+    await reloadAndCheck();
+    await page.evaluate(() => { while (tracks.length) removeTrack(0); });
+    await saved();
+    await reloadAndCheck();
+    assert.equal(await page.evaluate(() => savedFiles.size), 0);
+    assert.deepEqual(await page.evaluate(async () => {
+      const db = await dbReady;
+      const keys = db.transaction("assets").objectStore("assets").getAllKeys();
+      return new Promise((resolve) => { keys.onsuccess = () => resolve(keys.result); });
+    }), ["playlist"]);
+    console.log("PASS  lyric removal, aborted transaction, retry, empty list, file cleanup");
+
+    // Make the next edits before the first folder's write can complete.
+    await page.setInputFiles("#folderInput", path.join(dir, "A"));
+    await saved();
+    await page.evaluate(() => {
+      const [a, b] = tracks;
+      addFiles([b.file, a.file]);
+      removeTrack(1);
+      removeTrack(0);
+      if (!librarySaving) throw new Error("Expected an in-flight write");
+    });
+    await saved();
+    assert.equal((await snapshot()).list.length, 2);
+    await reloadAndCheck();
+    await page.evaluate(() => { while (tracks.length) removeTrack(0); });
+    await saved();
+    console.log("PASS  overlapping edits and refresh");
+
+    await page.evaluate(async (wav) => {
+      const f = new File([new Uint8Array(wav)], "old.wav", { type: "audio/wav" });
+      const lrc = new File(["[00:00.00]old"], "old.lrc");
+      await dbSet("playlist", [f, { v: 2, id: "v2-id", origin: "folder", file: f, lrc, relPath: "old/old.wav" }]);
+    }, [...silentWav(8864)]);
+    await page.reload();
+    await loaded();
+    assert.deepEqual(await page.evaluate(() => tracks.map((t) => t.origin)), ["legacy", "folder"]);
+    const migrated = (await snapshot()).list;
+    assert.ok(migrated[0][0] && migrated[0][0] !== "v2-id");
+    assert.equal(migrated[1][0], "v2-id");
+    assert.equal(migrated[1][3], "old.lrc");
+    await reloadAndCheck();
+    assert.deepEqual(errors, []);
+    console.log("PASS  v1/v2 migration, stable independent IDs and second reload");
+    await testAnalysis(browser, page.url());
+  } finally {
+    await browser.close();
+    if (path.dirname(dir) === path.resolve(os.tmpdir()) && path.basename(dir).startsWith("chroma-playlist-")) {
+      fs.rmSync(dir, { recursive: true });
+    }
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
