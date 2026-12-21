@@ -69,22 +69,9 @@
           padding: 0 9px;
         }
       }
-      .drawer-left .playlist-add {
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        width: 40px !important;
-        height: 40px !important;
-        padding: 0 !important;
-        margin-right: 8px !important;
-        line-height: 1 !important;
-        font-size: 21px !important;
-      }
-      .drawer-left .playlist-add::before,
       .drawer-left .remove-track::before {
         content: none !important;
       }
-      .drawer-left .playlist-add > span,
       .drawer-left .remove-track > span {
         display: block;
         width: 1em;
@@ -129,8 +116,11 @@
       .drawer-left .playlist-add > span {
         display: none !important;
       }
-      .drawer-left .playlist-add::before,
-      .drawer-left .playlist-add::after {
+      .drawer-left .playlist-add[hidden] {
+        display: none !important;
+      }
+      .drawer-left #addTracks::before,
+      .drawer-left #addTracks::after {
         content: "" !important;
         position: absolute !important;
         left: 50% !important;
@@ -141,7 +131,7 @@
         border-radius: 2px !important;
         transform: translate(-50%, -50%) !important;
       }
-      .drawer-left .playlist-add::after {
+      .drawer-left #addTracks::after {
         transform: translate(-50%, -50%) rotate(90deg) !important;
       }
       .drawer-left .remove-track {

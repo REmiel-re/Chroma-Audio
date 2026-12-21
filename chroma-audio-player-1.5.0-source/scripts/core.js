@@ -21,74 +21,41 @@
       function saveState() {
         if (restoring) return;
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => {
-          try {
-            localStorage.setItem(
-              STORE_KEY,
-              JSON.stringify({
-                volume: outputVolume,
-                muted,
-                eq: [...document.querySelectorAll(".eq-slider")].map(
-                  (x) => +x.value,
-                ),
-                darkness: +$("#darkness").value,
-                accent: getComputedStyle(document.documentElement)
-                  .getPropertyValue("--accent-rgb")
-                  .trim(),
-                currentTrack,
-                listLoop,
-                eqEnabled,
-                preamp: preampDb,
-                lang,
-                visualEnabled,
-                visualMode,
-              }),
-            );
-          } catch (e) {}
-        }, 80);
+        saveTimer = setTimeout(writeState, 80);
       }
-      const dbReady = new Promise((resolve, reject) => {
-        let r = indexedDB.open("chroma-audio-library", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("assets");
-        r.onsuccess = () => resolve(r.result);
-        r.onerror = () => reject(r.error);
+      function writeState() {
+        saveTimer = null;
+        try {
+          localStorage.setItem(
+            STORE_KEY,
+            JSON.stringify({
+              volume: outputVolume,
+              muted,
+              eq: [...document.querySelectorAll(".eq-slider")].map(
+                (x) => +x.value,
+              ),
+              darkness: +$("#darkness").value,
+              accent: getComputedStyle(document.documentElement)
+                .getPropertyValue("--accent-rgb")
+                .trim(),
+              currentTrack,
+              currentTrackId: tracks[currentTrack]?.id || "",
+              listLoop,
+              eqEnabled,
+              preamp: preampDb,
+              lang,
+              visualEnabled,
+              visualMode,
+            }),
+          );
+        } catch (e) {}
+      }
+      window.addEventListener("pagehide", () => {
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          writeState();
+        }
       });
-      async function dbSet(k, v) {
-        let db = await dbReady;
-        return new Promise((res, rej) => {
-          let q = db
-            .transaction("assets", "readwrite")
-            .objectStore("assets")
-            .put(v, k);
-          q.onsuccess = () => res();
-          q.onerror = () => rej(q.error);
-        });
-      }
-      async function dbGet(k) {
-        let db = await dbReady;
-        return new Promise((res, rej) => {
-          let q = db.transaction("assets").objectStore("assets").get(k);
-          q.onsuccess = () => res(q.result);
-          q.onerror = () => rej(q.error);
-        });
-      }
-      async function dbDel(k) {
-        let db = await dbReady;
-        return new Promise((res, rej) => {
-          let q = db
-            .transaction("assets", "readwrite")
-            .objectStore("assets")
-            .delete(k);
-          q.onsuccess = () => res();
-          q.onerror = () => rej(q.error);
-        });
-      }
-      function saveLibrary() {
-        dbSet(
-          "playlist",
-          tracks.map((t) => t.file),
-        ).catch(() => toast(tr("savePlaylistFail")));
-      }
       let audioURL = null,
         bgURL = null,
         audioCtx = null,
@@ -167,7 +134,7 @@
           appearance: "外观设置",
           noAudio: "还没有音频",
           emptyHint:
-            "点击“打开音频”，或将文件拖到此处<br />浏览器支持的格式均可直接播放",
+            "将音频文件拖到这里<br />或打开左上角的「播放列表」，点击「+」添加音频",
           dropLoad: "松开即可载入音频",
           fullscreen: "沉浸式全屏",
           waiting: "等待载入",
@@ -199,7 +166,10 @@
           countUnit: "首",
           addAudio: "添加音频",
           closePlaylist: "关闭播放列表",
-          playlistEmpty: "还没有音频，可一次选择多个文件",
+          playlistEmpty: "点击上方的「+」添加音频，或点击文件夹图标导入整个文件夹",
+          playlistEmptyFiles: "点击上方的「+」添加音频，可一次选择多个文件",
+          playlistSaving: "保存中…",
+          playlistRetry: "重试保存",
           appearanceTitle: "外观设置",
           close: "关闭",
           bgPhoto: "背景照片",
@@ -220,11 +190,15 @@
           remove: "移除",
           unknownCodec: "未知编码",
           passthrough: "原文件直通",
-          savePlaylistFail: "播放列表保存失败：浏览器存储空间可能不足",
+          savePlaylistFail: "播放列表未保存，请检查浏览器存储空间后重试",
           noViz: "当前浏览器不支持音频可视化",
           analysisFallback: "频段分析不可用，已使用稳定默认范围",
           noAudioFound: "没有找到可识别的音频文件",
           added: (n) => `已添加 ${n} 首音频`,
+          addFolder: "添加文件夹",
+          folderUnsupported: "当前浏览器不支持选择文件夹",
+          lyricsAmbiguous: (n) => `${n} 首有多个同名歌词，未自动配对`,
+          lyricsAmbiguousOne: "同名歌词有多份，请手动绑定",
           cantPlay: "无法播放：浏览器可能不支持此编码",
           badCodec: "当前浏览器不支持该音频格式或编码",
           readFail: "音频读取失败",
@@ -259,7 +233,7 @@
           appearance: "Appearance settings",
           noAudio: "No audio loaded",
           emptyHint:
-            "Click “Open Audio”, or drop files here<br />Any browser-supported format can play directly",
+            "Drop audio files here<br />or open Playlist at the top left and click + to add tracks",
           dropLoad: "Release to load audio",
           fullscreen: "Fullscreen",
           waiting: "Waiting to load",
@@ -292,7 +266,10 @@
           countUnit: "tracks",
           addAudio: "Add audio",
           closePlaylist: "Close playlist",
-          playlistEmpty: "No audio yet. You can select multiple files at once",
+          playlistEmpty: "Click + above to add tracks or the folder icon to import a folder.",
+          playlistEmptyFiles: "Click + above to add one or more tracks.",
+          playlistSaving: "Saving…",
+          playlistRetry: "Retry save",
           appearanceTitle: "Appearance settings",
           close: "Close",
           bgPhoto: "Background image",
@@ -315,12 +292,17 @@
           unknownCodec: "Unknown codec",
           passthrough: "Unmodified source audio",
           savePlaylistFail:
-            "Failed to save playlist: browser storage may be full",
+            "Playlist not saved. Check browser storage and try again.",
           noViz: "This browser does not support audio visualization",
           analysisFallback:
             "Band analysis unavailable; stable defaults are used",
           noAudioFound: "No supported audio files found",
           added: (n) => `Added ${n} audio ${n === 1 ? "track" : "tracks"}`,
+          addFolder: "Add folder",
+          folderUnsupported: "This browser cannot pick a folder",
+          lyricsAmbiguous: (n) =>
+            `${n} ${n === 1 ? "track has" : "tracks have"} multiple same-name lyrics, not paired`,
+          lyricsAmbiguousOne: "Multiple same-name lyrics, bind one manually",
           cantPlay: "Cannot play: this codec may not be supported",
           badCodec: "This browser does not support the audio format or codec",
           readFail: "Failed to read audio",
@@ -432,6 +414,8 @@
         setText(".playlist-head h3", "playlist");
         setAttr("#addTracks", "title", "addAudio");
         setAttr("#addTracks", "aria-label", "addAudio");
+        setAttr("#addFolder", "title", "addFolder");
+        setAttr("#addFolder", "aria-label", "addFolder");
         setAttr("#closePlaylist", "aria-label", "closePlaylist");
         setText(".drawer h2", "appearanceTitle");
         setAttr("#closeDrawer", "aria-label", "close");

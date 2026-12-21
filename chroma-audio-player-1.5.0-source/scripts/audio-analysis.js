@@ -328,7 +328,7 @@
           })
           .catch(() => ({}));
       }
-      async function analyzeTrack(file, index, updateUI = false) {
+      async function analyzeTrack(track, updateUI = false) {
         if (updateUI) {
           $("#play").disabled = true;
         }
@@ -336,7 +336,7 @@
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) throw Error();
           const temp = new AC(),
-            buffer = await temp.decodeAudioData(await file.arrayBuffer());
+            buffer = await temp.decodeAudioData(await track.file.arrayBuffer());
           await temp.close();
           const n = 4096,
             ch = buffer.getChannelData(0),
@@ -365,11 +365,10 @@
           }
           let hz = (last * buffer.sampleRate) / n,
             maxHz = Math.max(4500, Math.min(20000, Math.ceil(hz / 500) * 500));
-          if (tracks[index]) {
-            tracks[index].maxHz = maxHz;
-            tracks[index].analyzing = false;
-          }
-          if (updateUI && currentTrack === index) {
+          if (!tracks.includes(track)) return maxHz;
+          track.maxHz = maxHz;
+          track.analyzing = false;
+          if (updateUI && tracks[currentTrack] === track) {
             lockedMaxHz = maxHz;
             $("#play").disabled = false;
           }
@@ -377,11 +376,10 @@
           return maxHz;
         } catch (e) {
           let maxHz = 16000;
-          if (tracks[index]) {
-            tracks[index].maxHz = maxHz;
-            tracks[index].analyzing = false;
-          }
-          if (updateUI && currentTrack === index) {
+          if (!tracks.includes(track)) return maxHz;
+          track.maxHz = maxHz;
+          track.analyzing = false;
+          if (updateUI && tracks[currentTrack] === track) {
             lockedMaxHz = maxHz;
             $("#play").disabled = false;
             toast(tr("analysisFallback"));
@@ -393,23 +391,24 @@
       function analyzeQueue(startIndex, count) {
         for (let i = startIndex; i < startIndex + count; i++) {
           let t = tracks[i];
+          if (!t) continue;
           t.analyzing = true;
           t.metaPromise = parseMeta(t.file).then((m) => {
-            if (tracks[i]) {
-              tracks[i].meta = m;
+            if (tracks.includes(t)) {
+              t.meta = m;
               renderPlaylist();
-              if (currentTrack === i) {
-                $("#trackName").textContent = trackTitle(tracks[i]);
-                $("#trackInfo").textContent = metaLine(tracks[i]);
+              if (tracks[currentTrack] === t) {
+                $("#trackName").textContent = trackTitle(t);
+                $("#trackInfo").textContent = metaLine(t);
               }
             }
           });
           t.analysisPromise = Promise.all([
             t.metaPromise,
-            analyzeTrack(t.file, i, false),
+            analyzeTrack(t, false),
           ]).then(() => {
-            if (currentTrack === i) {
-              lockedMaxHz = tracks[i].maxHz || 16000;
+            if (tracks[currentTrack] === t) {
+              lockedMaxHz = t.maxHz || 16000;
               $("#play").disabled = false;
             }
           });

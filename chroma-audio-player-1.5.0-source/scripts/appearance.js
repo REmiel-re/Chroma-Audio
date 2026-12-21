@@ -452,37 +452,26 @@
                 renderColors(validPalette, { selectFirst: false });
             }
           }
-          let files = await dbGet("playlist");
-          if (Array.isArray(files) && files.length) {
-            tracks = files.filter(isAudio).map((file) => ({
-              file,
-              maxHz: null,
-              meta: {},
-              analyzing: true,
-            }));
-            renderPlaylist();
-            let idx = Math.max(
-              0,
-              Math.min(
-                tracks.length - 1,
-                Number.isInteger(savedState.currentTrack)
-                  ? savedState.currentTrack
-                  : 0,
-              ),
-            );
-            selectTrack(idx);
-            analyzeQueue(0, tracks.length);
-          }
         } catch (e) {
           console.warn(tr("restoreWarn"), e);
+        }
+        try {
+          await restoreLibrary();
+        } catch (e) {
+          console.warn(tr("restoreWarn"), e);
+          toast(tr("restoreWarn"));
         } finally {
           applyLanguage(true);
           restoring = false;
           saveState();
         }
       }
-      restorePage();
-      window.addEventListener("beforeunload", () => {
+      // 直接打开源码模板时也要等歌词模块加载完成，再迁移旧列表。
+      const pageReady = new Promise((resolve) => {
+        document.addEventListener("DOMContentLoaded", resolve, { once: true });
+      }).then(restorePage);
+      window.addEventListener("pagehide", (event) => {
+        if (event.persisted) return;
         if (audioURL) URL.revokeObjectURL(audioURL);
         if (bgURL) URL.revokeObjectURL(bgURL);
       });

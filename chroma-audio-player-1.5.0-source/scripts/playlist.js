@@ -7,9 +7,16 @@
             ))
         );
       }
-      function addFiles(files) {
+      function addFiles(files, records) {
         const incoming = [...files];
-        if (window.Lyrics) Lyrics.collectFiles(incoming);
+        // 启动读库期间收到的导入要追加到恢复后的列表，不能覆盖旧列表。
+        if (restoring) {
+          pageReady.then(() => addFiles(incoming, records));
+          return;
+        }
+        // 文件夹导入时，歌词只按「目录 + 基名」配对，不能进全局 sidecars，
+        // 否则会串到别的目录或以后拖入的曲目上。
+        if (window.Lyrics && !records) Lyrics.collectFiles(incoming);
         let valid = incoming.filter(isAudio);
         if (!valid.length) {
           if (window.Lyrics && Lyrics.acceptDropped(incoming)) return;
@@ -17,14 +24,68 @@
           return;
         }
         let firstNew = tracks.length;
-        valid.forEach((file) =>
-          tracks.push({ file, maxHz: null, meta: {}, analyzing: true }),
-        );
+        valid.forEach((file) => {
+          const rec = records && records.get ? records.get(file) : null;
+          tracks.push({
+            file,
+            maxHz: null,
+            meta: {},
+            analyzing: true,
+            id: newTrackId(),
+            origin: rec ? "folder" : "file",
+            relPath: rec ? rec.relPath || "" : "",
+            batchId: rec ? rec.batchId || "" : "",
+            lrcFile: rec ? rec.lrcFile || null : null,
+            lrcAmbiguous: rec ? !!rec.ambiguous : false,
+            noLyrics: false,
+          });
+        });
         renderPlaylist();
         analyzeQueue(firstNew, valid.length);
         if (currentTrack < 0) selectTrack(firstNew);
         saveLibrary();
         toast(tr("added", valid.length));
+      }
+      // 文件夹导入：按「批次 + 相对目录 + 小写基名」把 .lrc 配到音频上。
+      // 目录保持原样（Album 与 album 是两个目录），只有文件名忽略大小写。
+      function stemOf(name) {
+        return name.replace(/\.[^.]+$/, "").toLowerCase();
+      }
+      function importFolder(fileList) {
+        const files = [...fileList];
+        if (!files.length) return;
+        const batchId = "b-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+        const audio = [];
+        const index = new Map();
+        for (const f of files) {
+          const rel = f.webkitRelativePath || f.name;
+          const cut = rel.lastIndexOf("/");
+          const dir = cut >= 0 ? rel.slice(0, cut) : "";
+          if (/\.lrc$/i.test(f.name)) {
+            const key = dir + "\u0000" + stemOf(f.name);
+            const list = index.get(key) || [];
+            list.push(f);
+            index.set(key, list);
+          } else if (isAudio(f)) {
+            audio.push({ file: f, dir });
+          }
+        }
+        if (!audio.length) {
+          toast(tr("noAudioFound"));
+          return;
+        }
+        let ambiguous = 0;
+        const records = new Map();
+        for (const item of audio) {
+          const key = item.dir + "\u0000" + stemOf(item.file.name);
+          const list = index.get(key) || [];
+          const rec = { relPath: item.file.webkitRelativePath || item.file.name, batchId };
+          if (list.length === 1) rec.lrcFile = list[0];
+          else if (list.length > 1) { rec.ambiguous = true; ambiguous++; }
+          records.set(item.file, rec);
+        }
+        addFiles(audio.map((x) => x.file), records);
+        if (ambiguous) toast(tr("lyricsAmbiguous", ambiguous));
       }
       let dragFrom = -1,
         dragTo = -1,
@@ -216,14 +277,14 @@
         );
       }
       function renderPlaylist() {
-        $("#playlistCount").textContent = tracks.length + " " + tr("countUnit");
+        renderLibraryStatus();
         $("#previous").disabled =
           currentTrack < 0 || (currentTrack <= 0 && !listLoop);
         $("#next").disabled =
           currentTrack < 0 || (currentTrack >= tracks.length - 1 && !listLoop);
         if (!tracks.length) {
           $("#playlist").innerHTML =
-            `<div class="playlist-empty">${tr("playlistEmpty")}</div>`;
+            `<div class="playlist-empty">${tr(folderOK ? "playlistEmpty" : "playlistEmptyFiles")}</div>`;
           return;
         }
         $("#playlist").innerHTML = tracks
@@ -453,10 +514,7 @@
           // 列表空了就没有“当前曲目”，歌词也要跟着清掉
           if (window.Lyrics) Lyrics.onTrackChange(null);
         } else if (was) selectTrack(Math.min(i, tracks.length - 1));
-        else {
-          if (wasBefore) currentTrack--;
-          renderPlaylist();
-        }
+        else if (wasBefore) currentTrack--;
         renderPlaylist();
         saveLibrary();
         saveState();
@@ -472,6 +530,9 @@
         let t = tracks[index],
           file = t.file,
           m = t.meta || {};
+        const selectionToken = analysisToken;
+        const stillSelected = () =>
+          tracks[currentTrack] === t && analysisToken === selectionToken;
         if (window.Lyrics) Lyrics.onTrackChange(t);
         if (audioURL) URL.revokeObjectURL(audioURL);
         audioURL = URL.createObjectURL(file);
@@ -508,7 +569,7 @@
         renderPlaylist();
         if (t.metaPromise)
           t.metaPromise.then(() => {
-            if (currentTrack === index) {
+            if (stillSelected()) {
               $("#trackName").textContent = trackTitle(t);
               $("#trackInfo").textContent = metaLine(t);
             }
@@ -521,15 +582,15 @@
           $("#play").disabled = true;
           if (t.analysisPromise)
             t.analysisPromise.then(() => {
-              if (currentTrack === index) {
+              if (stillSelected()) {
                 lockedMaxHz = t.maxHz || 16000;
                 $("#play").disabled = false;
                 if (autoplay) playCurrent();
               }
             });
           else
-            analyzeTrack(file, index, true).then(() => {
-              if (autoplay && currentTrack === index) playCurrent();
+            analyzeTrack(t, true).then(() => {
+              if (autoplay && stillSelected()) playCurrent();
             });
         }
       }
@@ -762,3 +823,22 @@
         addFiles(e.target.files);
         e.target.value = "";
       };
+      const folderInput = $("#folderInput");
+      const folderBtn = $("#addFolder");
+      // 不支持 webkitdirectory 的浏览器直接不显示入口，避免点了没反应
+      const folderOK = !!folderInput && "webkitdirectory" in folderInput;
+      if (folderBtn) {
+        if (folderOK) {
+          folderBtn.hidden = false;
+          folderBtn.onclick = () => folderInput.click();
+        } else {
+          folderBtn.hidden = true;
+          folderBtn.onclick = () => toast(tr("folderUnsupported"));
+        }
+      }
+      if (folderInput && folderOK) {
+        folderInput.onchange = (e) => {
+          importFolder(e.target.files);
+          e.target.value = "";
+        };
+      }

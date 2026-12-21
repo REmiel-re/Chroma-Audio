@@ -51,7 +51,7 @@
             <div class="visual-empty" id="empty">
               <strong>还没有音频</strong
               ><span
-                >点击“打开音频”，或将文件拖到此处<br />浏览器支持的格式均可直接播放</span
+                >将音频文件拖到这里<br />或打开左上角的「播放列表」，点击「+」添加音频</span
               >
             </div>
             <div class="drop-note">松开即可载入音频</div>
@@ -334,7 +334,8 @@
     >
       <div class="playlist-head">
         <h3>播放列表</h3>
-        <span id="playlistCount">0 首</span>
+        <span id="playlistCount" role="status">0 首</span>
+        <button id="retryPlaylist" type="button" hidden>重试保存</button>
         <div class="grow"></div>
         <button
           class="icon-btn playlist-add"
@@ -343,13 +344,29 @@
           aria-label="添加音频"
         >
           <span aria-hidden="true">+</span></button
+        ><button
+          class="icon-btn playlist-add"
+          id="addFolder"
+          title="添加文件夹"
+          aria-label="添加文件夹"
+          hidden
+        >
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
+            <path
+              d="M1.6 4.3c0-.6.5-1.1 1.1-1.1h3l1.3 1.4h5.3c.6 0 1.1.5 1.1 1.1v6.1c0 .6-.5 1.1-1.1 1.1H2.7c-.6 0-1.1-.5-1.1-1.1z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.2"
+              stroke-linejoin="round"
+            />
+          </svg></button
         ><button class="icon-btn" id="closePlaylist" aria-label="关闭播放列表">
           <svg class="icon"><use href="#i-close" /></svg>
         </button>
       </div>
       <div class="playlist-body">
         <div class="playlist-list" id="playlist">
-          <div class="playlist-empty">还没有音频，可一次选择多个文件</div>
+          <div class="playlist-empty">点击上方的「+」添加音频，或点击文件夹图标导入整个文件夹</div>
         </div>
         <div
           class="playlist-scrollbar hidden"
@@ -462,7 +479,7 @@
       accept="audio/*,.mp3,.wav,.flac,.aac,.m4a,.ogg,.oga,.opus,.webm,.aiff,.aif,.caf"
       multiple
       hidden
-    /><input type="file" id="imageInput" accept="image/*" hidden /><input
+    /><input id="folderInput" type="file" webkitdirectory multiple hidden /><input type="file" id="imageInput" accept="image/*" hidden /><input
       type="file"
       id="lyricsInput"
       accept=".lrc,.txt,text/plain"
@@ -519,6 +536,7 @@
       </defs>
     </svg>
     <script src="scripts/core.js"></script>
+    <script src="scripts/library.js"></script>
     <script src="scripts/audio-analysis.js"></script>
     <script src="scripts/playlist.js"></script>
     <script src="scripts/player.js"></script>

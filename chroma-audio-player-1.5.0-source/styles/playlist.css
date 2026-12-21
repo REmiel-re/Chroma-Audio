@@ -53,12 +53,6 @@
       .drawer-left .playlist-head {
         gap: 10px;
       }
-      .drawer-left .playlist-add {
-        margin-right: 6px;
-        font-size: 20px;
-        line-height: 1;
-        font-weight: 400;
-      }
       .drawer-left .playlist-title {
         display: block;
         min-width: 0;
@@ -95,21 +89,8 @@
         font-family: Inter, system-ui, sans-serif;
       }
       .drawer-left .playlist-add {
-        width: 40px;
-        height: 40px;
-        padding: 0;
-        margin-right: 8px;
-        font-size: 21px;
-        font-weight: 350;
+        font-weight: 400;
         transform: none;
-      }
-      .drawer-left .playlist-add::before {
-        content: "+";
-        display: block;
-        transform: translateY(-1px);
-      }
-      .drawer-left .playlist-add {
-        font-size: 0;
       }
       .drawer-left .remove-track {
         justify-self: center;
@@ -172,6 +153,15 @@
       .playlist-head h3 {
         font-size: 13px;
         margin: 0;
+      }
+      #retryPlaylist {
+        padding: 4px 0;
+        background: transparent;
+        border: 0;
+        color: var(--text);
+        font-size: 11px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
       .playlist-head span {
         color: var(--muted);
@@ -272,6 +262,8 @@
         padding: 27px 20px;
         color: var(--muted);
         font-size: 12px;
+        line-height: 1.7;
+        text-wrap: balance;
         text-align: center;
       }
       .playlist-item {

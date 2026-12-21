@@ -1,6 +1,5 @@
       /* ------------------------------------------------------------------
-         lyrics.js — 歌词叠层（Preview1 实验版）
-         设计原则：只新增文件 + 极少的挂点，不改动原有逻辑。
+         lyrics.js — 歌词匹配、存档与叠层
          做法：一条纵向滚动的歌词轨道，窗口只露出三行（上/中下），
          当前行滚到中间并放大高亮，切行时整条轨道平滑上移。
          对外 API（挂在 window.Lyrics 上）：
@@ -25,9 +24,13 @@
           offset: 0,
         };
 
-        const sidecars = new Map(); // 小写基名 -> File
+        const sidecars = new Map(); // 小写基名 -> File[]（普通导入/拖入的旁挂歌词，可能有多份同名）
         let store = {};
         try { store = JSON.parse(localStorage.getItem(LS_STORE) || "{}"); } catch { store = {}; }
+
+        // 每次切歌 / 绑定 / 删除都递增：异步读完文件时拿它比对，
+        // 过期结果直接丢弃，避免快速切歌时把上一首的歌词贴到新歌上。
+        let loadSeq = 0;
 
         let dom = null;
         let rows = [];
@@ -43,9 +46,11 @@
             remove: "删除歌词",
             unbound: "未绑定",
             sidecar: "同名歌词",
+            folder: "目录歌词",
             bound: "已绑定",
             noTimeline: "这份文件里没有时间轴",
             noMatch: "未找到匹配的单曲",
+            lyricsAmbiguousOne: "有多份同名歌词，请手动绑定一份",
             boundToast: "已绑定歌词",
             removed: "已删除本首歌词",
             readFail: "读取歌词文件失败",
@@ -65,9 +70,11 @@
             remove: "Remove lyrics",
             unbound: "Not bound",
             sidecar: "Same-name file",
+            folder: "Folder file",
             bound: "Bound",
             noTimeline: "No timeline in this file",
             noMatch: "No matching track",
+            lyricsAmbiguousOne: "Several same-name lyrics — bind one manually",
             boundToast: "Lyrics bound",
             removed: "Lyrics removed",
             readFail: "Could not read the file",
@@ -131,7 +138,9 @@
 
         function statusText() {
           if (!state.entries.length) return L("unbound");
-          const base = `${state.source === "sidecar" ? L("sidecar") : L("bound")} · ${state.encoding}`;
+          const label =
+            state.source === "folder" ? L("folder") : state.source === "sidecar" ? L("sidecar") : L("bound");
+          const base = `${label} · ${state.encoding}`;
           const mark = verifyMark(verify());
           return mark ? `${base} · ${mark}` : base;
         }
@@ -201,6 +210,20 @@
 
         function baseName(name) {
           return name.replace(/\.[^.]+$/, "").toLowerCase();
+        }
+
+        // 新曲目的歌词存档键：记录 ID。旧存档仍用指纹当键，只在 legacy 迁移时读。
+        function idKeyOf(t) {
+          return t && t.id ? "id:" + t.id : "";
+        }
+
+        function addSidecar(file) {
+          const key = baseName(file.name);
+          const list = sidecars.get(key) || [];
+          // 同一文件对象可能在一次导入中被收集两次；不同文件即使元数据相同也不能合并。
+          if (!list.includes(file)) list.push(file);
+          sidecars.set(key, list);
+          return list.length;
         }
 
         const asOneLine = (entry) => (entry ? String(entry.text).replace(/\s*\n\s*/g, "　") : "");
@@ -351,7 +374,7 @@
         }
 
         /* ---------- 歌词载入 ---------- */
-        function applyLoaded({ text, encoding }, source, key) {
+        function applyLoaded({ text, encoding }, source, key, owner) {
           const parsed = parseLrc(text);
           // 手动绑定了一份没有时间轴的文本（空文件 / 纯文本歌词）：
           // 一律拒收并提示——不管当前有没有旧歌词，用户都得知道为什么没生效。
@@ -359,8 +382,8 @@
             toast(L("noTimeline"));
             return false;
           }
-          // 同名旁挂的文件没有时间轴时静默跳过（切歌时不宜连环弹提示）
-          if (!parsed.entries.length && source === "sidecar" && !state.entries.length) {
+          // 同名旁挂 / 目录里配到的文件没有时间轴时静默跳过（切歌时不宜连环弹提示）
+          if (!parsed.entries.length && (source === "sidecar" || source === "folder")) {
             setStatus(statusText());
             return false;
           }
@@ -374,8 +397,13 @@
           // 只有解析出内容才写存档，避免空文件覆盖掉已有歌词
           let savedAs = "ok";
           if (key && parsed.entries.length) {
-            store[key] = { text, encoding, source, savedAt: Date.now() };
+            store[key] = { text, encoding, source, savedAt: Date.now(), trackId: owner && owner.id ? owner.id : "" };
             savedAs = saveStore(key);
+          }
+          // 之前手动删过歌词的曲目，现在重新绑上了：把「不要歌词」的标记撤掉
+          if (owner && owner.noLyrics) {
+            owner.noLyrics = false;
+            saveLibrary();
           }
           setStatus(statusText());
           if (source === "manual") {
@@ -442,17 +470,24 @@
           }
         }
 
-        // 曲目被删掉时清掉它的歌词存档；同一文件还被别的曲目引用就保留。
+        // 曲目被删掉时清掉它的歌词存档。
+        // 新存档按记录 ID 存，删了不会牵连别的曲目；旧指纹存档只有在没有
+        // 别的曲目共用同一文件时才删。
         function dropTrack(t) {
-          const key = t && t.file ? fingerprint(t.file) : "";
-          if (!key || !store[key]) return;
+          if (!t) return;
+          t.removed = true;
+          const key = idKeyOf(t);
+          if (key && store[key]) {
+            delete store[key];
+            saveStore();
+          }
+          const fp = t.file ? fingerprint(t.file) : "";
+          if (!fp || !store[fp]) return;
           if (typeof tracks !== "undefined" && Array.isArray(tracks)) {
-            const still = tracks.some(
-              (x) => x && x !== t && x.file && fingerprint(x.file) === key
-            );
+            const still = tracks.some((x) => x && x !== t && x.file && fingerprint(x.file) === fp);
             if (still) return;
           }
-          delete store[key];
+          delete store[fp];
           saveStore();
         }
 
@@ -469,39 +504,79 @@
 
         // 返回是否真的绑上了：调用方据此决定要不要提示成功，
         // 读文件失败 / 解析失败的提示都在这里统一出，避免“先成功后失败”。
-        async function loadFile(file, source, key) {
+        // owner/seq 用来判陈旧：读完文件时如果已经切歌、或曲目已被删，直接丢弃结果。
+        async function loadFile(file, source, key, owner, seq) {
           try {
             const buffer = await file.arrayBuffer();
+            if (seq != null && seq !== loadSeq) return false;
+            if (owner && (owner !== track || owner.removed)) return false;
             const decoded = decodeBuffer(buffer);
-            return applyLoaded({ ...decoded }, source, key || fingerprint(file));
+            return applyLoaded({ ...decoded }, source, key || fingerprint(file), owner);
           } catch (e) {
-            toast(L("readFail"));
+            if (seq == null || seq === loadSeq) toast(L("readFail"));
             return false;
           }
         }
 
+        function applyStored(entry, key) {
+          const parsed = parseLrc(entry.text);
+          state.entries = parsed.entries;
+          state.meta = parsed.meta;
+          state.encoding = entry.encoding || "";
+          state.source = entry.source || "manual";
+          state.key = key;
+          state.offset = parsed.meta.offset ? +parsed.meta.offset : 0;
+          buildTrack();
+          setStatus(statusText());
+          // 切歌后直接落到新歌的当前句，不从旧位置滑过去
+          syncNow();
+        }
+
+        // 每首曲目只认自己的歌词：
+        //   手动/存档（id 键）→ 旧指纹存档（仅 legacy，迁到 id 键）→
+        //   文件夹曲目用导入时配好的那一个 → 普通导入用同名旁挂。
+        // 文件夹曲目绝不回落到全局旁挂或指纹，避免串到别的目录里。
         function onTrackChange(next) {
           track = next;
-          if (!track || !track.file) { clearLyrics(); return; }
-          const key = fingerprint(track.file);
-          const saved = store[key];
-          const sidecar = sidecars.get(baseName(track.file.name));
-          if (saved) {
-            const parsed = parseLrc(saved.text);
-            state.entries = parsed.entries;
-            state.meta = parsed.meta;
-            state.encoding = saved.encoding;
-            state.source = saved.source || "manual";
-            state.key = key;
-            state.offset = parsed.meta.offset ? +parsed.meta.offset : 0;
-            buildTrack();
-            setStatus(statusText());
-            // 切歌后直接落到新歌的当前句，不从旧位置滑过去
-            syncNow();
+          loadSeq++; // 作废上一首还没读完的歌词
+          // 读取是异步的：切歌后立即清除旧内容，失败或无时间轴时也不能显示上一首。
+          clearLyrics();
+          if (!track || !track.file) return;
+          // 手动删过歌词的曲目不再从任何来源复活，直到用户重新绑定
+          if (track.noLyrics) { clearLyrics(); return; }
+          const idKey = idKeyOf(track);
+          if (idKey && store[idKey]) { applyStored(store[idKey], idKey); return; }
+          const fp = fingerprint(track.file);
+          if (track.origin === "legacy" && store[fp]) {
+            const entry = takeLegacy(track, fp, idKey);
+            if (entry) { applyStored(entry, idKey || fp); return; }
+          }
+          if (track.origin === "folder") {
+            if (track.lrcFile) loadFile(track.lrcFile, "folder", idKey, track, ++loadSeq);
+            else clearLyrics();
             return;
           }
-          if (sidecar) { loadFile(sidecar, "sidecar", key); return; }
+          // 普通导入的曲目：沿用「同名旁挂」的自动配对；
+          // 有多份同名歌词时说不清该用哪个，提示用户手动选，不瞎猜
+          const list = sidecars.get(baseName(track.file.name)) || [];
+          if (list.length > 1) { toast(L("lyricsAmbiguousOne")); clearLyrics(); return; }
+          if (list.length === 1) { loadFile(list[0], "sidecar", idKey || fp, track, ++loadSeq); return; }
           clearLyrics();
+        }
+
+        // 把旧指纹存档搬成 id 存档；同一指纹还被别的曲目引用时保留旧键。
+        function takeLegacy(t, fp, idKey) {
+          const entry = store[fp];
+          if (!entry) return null;
+          if (!idKey) return entry;
+          store[idKey] = { ...entry, trackId: t.id };
+          const shared =
+            typeof tracks !== "undefined" &&
+            Array.isArray(tracks) &&
+            tracks.some((x) => x && x !== t && x.file && fingerprint(x.file) === fp);
+          if (!shared) delete store[fp];
+          saveStore(idKey);
+          return store[idKey];
         }
 
         /* ---------- 渲染 ---------- */
@@ -598,7 +673,7 @@
         function collectFiles(files) {
           let count = 0;
           for (const f of files) {
-            if (isLyricsFile(f)) { sidecars.set(baseName(f.name), f); count++; }
+            if (isLyricsFile(f)) { addSidecar(f); count++; }
           }
           return count;
         }
@@ -610,19 +685,58 @@
           if (!track || !track.file) { setStatus(statusText()); toast(L("noMatch")); return true; }
           // 严格同名：只认文件名（不含扩展名、忽略大小写）完全一致的歌词
           const want = baseName(track.file.name);
-          const match = lyr.find((f) => baseName(f.name) === want) || sidecars.get(want);
-          if (!match) { toast(L("noMatch")); return true; }
-          loadFile(match, "manual", fingerprint(track.file));
+          const exact = lyr.filter((f) => baseName(f.name) === want);
+          const list = exact.length ? exact : sidecars.get(want) || [];
+          if (!list.length) { toast(L("noMatch")); return true; }
+          // 多份同名歌词说不清该用哪个，交给用户手动选，别随便挑一个绑上
+          if (list.length > 1) { toast(L("lyricsAmbiguousOne")); return true; }
+          loadFile(list[0], "manual", idKeyOf(track) || fingerprint(track.file), track, ++loadSeq);
           return true;
         }
 
         function removeForCurrent() {
           if (!track || !track.file) { toast(L("noMatch")); return; }
-          const key = fingerprint(track.file);
-          if (store[key]) { delete store[key]; saveStore(); }
-          sidecars.delete(baseName(track.file.name));
+          loadSeq++;
+          const key = idKeyOf(track);
+          if (key && store[key]) { delete store[key]; saveStore(); }
+          // 旧指纹存档：别的曲目还共用同一文件时留着
+          const fp = fingerprint(track.file);
+          if (track.origin === "legacy" && store[fp]) {
+            const shared =
+              typeof tracks !== "undefined" &&
+              Array.isArray(tracks) &&
+              tracks.some((x) => x && x !== track && x.file && fingerprint(x.file) === fp);
+            if (!shared) { delete store[fp]; saveStore(); }
+          }
+          // 记住“这首不要歌词”，否则切走再切回会从指纹 / 旁挂 / 缓存里复活
+          track.noLyrics = true;
+          track.lrcFile = null;
+          saveLibrary();
           clearLyrics();
           toast(L("removed"));
+        }
+
+        // 旧播放列表迁移：补记录 ID、把指纹存档搬到 id 键。
+        // 由 restoreLibrary 在恢复时调用，旧版列表转换后统一写回。
+        function migrateLegacy(list) {
+          if (!Array.isArray(list)) return 0;
+          let changed = 0;
+          for (const t of list) {
+            if (!t || !t.file) continue;
+            if (!t.id) { t.id = newTrackId(); t.origin = "legacy"; changed++; }
+            // 旧指纹只属于旧版播放列表；新导入的曲目即使文件相同也不能继承。
+            if (t.origin !== "legacy" || t.noLyrics) continue;
+            const fp = fingerprint(t.file);
+            const idKey = idKeyOf(t);
+            if (idKey && store[fp] && !store[idKey]) {
+              const shared = list.some((x) => x && x !== t && x.file && fingerprint(x.file) === fp);
+              store[idKey] = { ...store[fp], trackId: t.id };
+              if (!shared) delete store[fp];
+              changed++;
+            }
+          }
+          if (changed) saveStore();
+          return changed;
         }
 
         /* ---------- 初始化 ---------- */
@@ -642,8 +756,9 @@
             bindBtn.addEventListener("click", () => input.click());
             input.addEventListener("change", () => {
               const f = input.files && input.files[0];
-              if (f && track) loadFile(f, "manual", fingerprint(track.file));
-              else if (f) { collectFiles([f]); setStatus(statusText()); }
+              if (f && track) {
+                loadFile(f, "manual", idKeyOf(track) || fingerprint(track.file), track, ++loadSeq);
+              } else if (f) { collectFiles([f]); setStatus(statusText()); }
               input.value = "";
             });
           }
@@ -687,6 +802,7 @@
           isLyricsFile,
           removeForCurrent,
           dropTrack,
+          migrateLegacy,
           get entries() { return state.entries; },
         };
       })();
