@@ -513,6 +513,11 @@
           $("#empty").classList.remove("hidden");
           document.querySelector(".visual").classList.remove("ready");
           visualFade = 0;
+          visualProgress = 0;
+          ribbonEraseActive = false;
+          stopVisualization();
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          resetVisualizerSamples();
           // 列表空了就没有“当前曲目”，歌词也要跟着清掉
           if (window.Lyrics) Lyrics.onTrackChange(null);
         } else if (was) selectTrack(Math.min(i, tracks.length - 1));
@@ -544,7 +549,7 @@
         $("#seek").value = 0;
         updateDarkRangeFill($("#seek"));
         setIcon($("#play"), "i-play");
-        particles.length = 0;
+        resetVisualizerSamples();
         progressWipeFrom = Math.max(
           visualProgress,
           isFinite(audio.duration) && audio.duration > 0

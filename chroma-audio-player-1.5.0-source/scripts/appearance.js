@@ -72,7 +72,7 @@
         button.onclick = () => {
           const mode = button.dataset.visualMode;
           if (mode === visualMode) return;
-          visualMode = mode; particles.length = 0;
+          visualMode = mode; resetVisualizerSamples();
           if (mode === "ring") {
             waveformStarted = true; waveformFade = 1;
           } else if (!ribbonRevealPlayed) {

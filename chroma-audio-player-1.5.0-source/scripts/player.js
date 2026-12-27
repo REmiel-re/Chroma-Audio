@@ -385,8 +385,7 @@
         viewH = 0,
         binCacheKey = "",
         binCache = null,
-        sampleRaw = new Float32Array(256),
-        sampleValues = new Float32Array(256);
+        sampleRaw = new Float32Array(256);
       function frequencyBins(n) {
         const nyquist = audioCtx.sampleRate / 2,
           key = n + "|" + lockedMaxHz + "|" + nyquist + "|" + data.length;
@@ -403,50 +402,151 @@
         }
         return binCache;
       }
-      function spawnParticles(cx, cy, base, accent, energy, now) {
-        if (energy < 0.34 || now - lastBeat < 120) return;
+      // 按实际间隔换算平滑系数，保留浏览器原生刷新率。
+      const blend = (factor, frames) => 1 - Math.pow(1 - factor, frames);
+      const ringEcho = new Float32Array(256), ringTail = new Float32Array(256);
+      const ringWake = new Float32Array(256);
+      const ringX = new Float32Array(256), ringY = new Float32Array(256);
+      let ringPoints = 0, bassAverage = 0, bassPrevious = 0;
+      function resetVisualizerSamples() {
+        particles.length = 0;
+        smoothRing.fill(0);
+        ringEcho.fill(0);
+        ringTail.fill(0);
+        ringWake.fill(0);
+        ribbonFast.fill(0);
+        ribbonSlow.fill(0);
+        bassAverage = bassPrevious = 0;
+        lastBeat = -Infinity;
+        centerGlow = 0.12;
+      }
+      function prepareRing(n) {
+        if (ringPoints === n) return;
+        // 全屏改变点数时，重采样旧轮廓，避免频率错位。
+        if (ringPoints) {
+          for (const samples of [smoothRing, ringEcho, ringTail, ringWake]) {
+            const old = samples.slice(0, ringPoints);
+            for (let i = 0; i < n; i++) {
+              const at = i * ringPoints / n, j = Math.floor(at);
+              samples[i] = old[j] + (old[(j + 1) % ringPoints] - old[j]) * (at - j);
+            }
+          }
+        }
+        ringPoints = n;
+        for (let i = 0; i < n; i++) {
+          const angle = i * 2 * Math.PI / n;
+          ringX[i] = Math.sin(angle);
+          ringY[i] = -Math.cos(angle);
+        }
+      }
+      function spawnParticles(cx, cy, base, scale, now, dt) {
+        // 取约 35–150 Hz 的起音，持续低音不会连续发射。
+        const hzPerBin = audioCtx.sampleRate / analyser.fftSize;
+        const first = Math.max(1, Math.round(35 / hzPerBin));
+        const last = Math.max(first, Math.round(150 / hzPerBin));
+        let bass = 0;
+        for (let i = first; i <= last; i++) bass += data[i];
+        bass /= (last - first + 1) * 255;
+        const delta = bass - bassAverage, rising = bass > bassPrevious;
+        bassPrevious = bass;
+        bassAverage += delta * (1 - Math.exp(-dt / 310));
+        if (!rising || bass < .18 || delta < .085 || now - lastBeat < 235) return;
         lastBeat = now;
-        let count = Math.min(3, Math.max(1, Math.floor(energy * 3)));
+        const power = Math.min(1, delta * 3);
+        const count = Math.min(32 - particles.length, 5 + Math.round(power * 8));
         for (let i = 0; i < count; i++) {
-          let a = Math.random() * Math.PI * 2,
-            r = base * (0.92 + Math.random() * 0.12),
-            speed = 0.14 + energy * 0.72 * Math.random();
+          const j = Math.floor(Math.random() * ringPoints);
           particles.push({
-            x: cx + Math.cos(a) * r,
-            y: cy + Math.sin(a) * r,
-            vx: Math.cos(a) * speed,
-            vy: Math.sin(a) * speed,
-            life: 1,
-            size: 2.4 + Math.random() * 3.2,
-            color: accent,
-            twinkle: Math.random() * 6.28,
+            x: cx, y: cy, ux: ringX[j], uy: ringY[j],
+            radius: base + smoothRing[j] * scale * .19,
+            travel: scale * (.04 + Math.random() * .069) * (.7 + power * .3),
+            drift: scale * (Math.random() - .5) * .05,
+            born: now, life: 500 + Math.random() * 600, size: .7 + Math.random(),
           });
         }
-        if (particles.length > 48) particles.splice(0, particles.length - 48);
       }
-      function paintParticles(accent) {
+      function paintParticles(accent, now) {
+        if (!particles.length) return;
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.shadowBlur = 0;
+        ctx.fillStyle = `rgb(${accent})`;
+        const opacity = ctx.globalAlpha;
         for (let i = particles.length - 1; i >= 0; i--) {
-          let p = particles[i];
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vx *= 0.994;
-          p.vy *= 0.994;
-          p.life -= 0.014;
-          p.twinkle += 0.08;
-          if (p.life <= 0) {
-            particles.splice(i, 1);
-            continue;
-          }
-          let alpha = p.life * (0.42 + 0.28 * Math.sin(p.twinkle)),
-            size = Math.max(1, p.size * p.life);
-          ctx.fillStyle = `rgba(${accent},${Math.max(0.05, alpha)})`;
-          ctx.fillRect(p.x - size / 2, p.y - size / 2, size, size);
+          const p = particles[i], t = (now - p.born) / p.life;
+          if (t >= 1) { particles.splice(i, 1); continue; }
+          const r = p.radius + p.travel * t * (2 - t), d = p.drift * t;
+          ctx.globalAlpha = opacity * Math.min(1, 6 * t) * (1 - t * t);
+          ctx.beginPath();
+          ctx.arc(p.x + p.ux * r - p.uy * d, p.y + p.uy * r + p.ux * d,
+            p.size * (1 - .55 * t), 0, Math.PI * 2);
+          ctx.fill();
         }
         ctx.restore();
       }
+      function strokeRing(accent, base, scale, n) {
+        // 三道外圈延迟线共用一次描边，内圈的两道残影共用径向渐变。
+        const main = new Path2D(), trails = new Path2D(), inner = new Path2D();
+        const innerEcho = new Path2D(), innerWake = new Path2D();
+        const tail = new Path2D(), wake = new Path2D();
+        let echoEnergy = 0;
+        for (let i = 0; i < n; i++) {
+          const x = ringX[i], y = ringY[i];
+          const r = base + smoothRing[i] * scale * .19;
+          const echo = base + ringEcho[i] * scale * .175;
+          const inside = base - ringEcho[i] * scale * .045;
+          // 复用慢一拍的频谱，让内圈向圆心收缩，避免与原内圈交叉。
+          const deep = Math.min(inside * .94, base * .87 - ringTail[i] * scale * .055);
+          const deepest = Math.min(deep * .92, base * .73 - ringWake[i] * scale * .06);
+          const tailRadius = base + ringTail[i] * scale * .16;
+          const wakeRadius = base + ringWake[i] * scale * .145;
+          echoEnergy += Math.max(ringTail[i], ringWake[i]);
+          tail.lineTo(x * tailRadius, y * tailRadius);
+          wake.lineTo(x * wakeRadius, y * wakeRadius);
+          innerWake.lineTo(x * deepest, y * deepest);
+          innerEcho.lineTo(x * deep, y * deep);
+          main.lineTo(x * r, y * r);
+          trails.lineTo(x * echo, y * echo);
+          inner.lineTo(x * inside, y * inside);
+        }
+        main.closePath();
+        inner.closePath();
+        trails.closePath();
+        tail.closePath();
+        wake.closePath();
+        const band = new Path2D(main);
+        band.addPath(wake);
+        ctx.fillStyle = `rgba(${accent},.025)`;
+        ctx.fill(band, "evenodd");
+        trails.addPath(tail);
+        trails.addPath(wake);
+        ctx.lineWidth = .9;
+        ctx.strokeStyle = `rgba(${accent},.28)`;
+        ctx.stroke(trails);
+        ctx.strokeStyle = "rgba(255,255,255,.18)";
+        ctx.stroke(inner);
+        const visibility = Math.min(1, echoEnergy / n * 10);
+        if (visibility > .01) {
+          innerEcho.closePath();
+          innerWake.closePath();
+          innerEcho.addPath(innerWake);
+          const fade = ctx.createRadialGradient(0, 0, base * .38, 0, 0, base * .87);
+          fade.addColorStop(0, "rgba(255,255,255,0)");
+          fade.addColorStop(1, `rgba(255,255,255,${.105 * visibility})`);
+          ctx.strokeStyle = fade;
+          ctx.stroke(innerEcho);
+        }
+        ctx.shadowColor = `rgb(${accent})`;
+        ctx.strokeStyle = `rgba(${accent},.21)`;
+        ctx.lineWidth = 4;
+        ctx.shadowBlur = 18;
+        ctx.stroke(main);
+        ctx.strokeStyle = `rgba(${accent},.94)`;
+        ctx.lineWidth = 1.5;
+        ctx.shadowBlur = 5;
+        ctx.stroke(main);
+        ctx.shadowBlur = 0;
+      }
+
       const ribbonFast = new Float32Array(96), ribbonSlow = new Float32Array(96);
       let ribbonReveal = visualMode === "ribbon" ? 0 : 1,
         ribbonRevealActive = visualMode === "ribbon",
@@ -456,30 +556,129 @@
         visualizationRunning = false; cancelAnimationFrame(raf); raf = 0;
       }
       function startVisualization() {
-        if ((!visualEnabled && !visualTransitioning) || document.hidden || visualizationRunning) return;
+        if (!audio.src || (!visualEnabled && !visualTransitioning) || document.hidden || visualizationRunning) return;
         visualizationRunning = true; resizeDirty = true; draw();
       }
-      function drawRibbon(w, h, accent) {
+      // 色标从中线指向柱顶。仅在主题色变化时重绘两张渐变纹理。
+      let ribbonTextures;
+      function getRibbonTextures(accent) {
+        if (ribbonTextures?.accent === accent) return ribbonTextures;
+        function texture(up, stops) {
+          const strip = document.createElement("canvas");
+          strip.width = 1;
+          strip.height = 512;
+          const brush = strip.getContext("2d");
+          const gradient = brush.createLinearGradient(0, up ? strip.height : 0,
+            0, up ? 0 : strip.height);
+          for (const [at, alpha] of stops)
+            gradient.addColorStop(at, `rgba(${accent},${alpha})`);
+          brush.fillStyle = gradient;
+          brush.fillRect(0, 0, strip.width, strip.height);
+          return strip;
+        }
+        ribbonTextures = {
+          accent,
+          main: texture(true, [[0,.65],[.15,.52],[.35,.36],[.6,.22],[.85,.12],[.95,.16],[1,.32]]),
+          mirror: texture(false, [[0,.42],[.15,.33],[.35,.22],[.6,.12],[.85,.055],[1,.035]]),
+        };
+        return ribbonTextures;
+      }
+      function drawRibbon(w, h, accent, frames = 1) {
         if (!analyser || !data) return;
         analyser.getByteFrequencyData(data);
-        const total=ribbonFast.length,count=36,stride=total/count,bins=frequencyBins(total),
-          mid=h*.618,max=h*.3,waveW=w*.618,waveX=(w-waveW)*.5,cell=waveW/count,
-          gap=Math.max(1.5,cell*.3),barW=Math.max(1,cell-gap);
-        for(let i=0;i<total;i++){let sum=0,b=bins[i];for(let q=-2;q<=2;q++)sum+=data[Math.max(0,Math.min(data.length-1,b+q))];const v=Math.pow(sum/5/255,1.08);ribbonFast[i]+=(v-ribbonFast[i])*(v>ribbonFast[i]?.38:.13);ribbonSlow[i]+=(v-ribbonSlow[i])*(v>ribbonSlow[i]?.16:.055)}
-        if(ribbonRevealActive){ribbonReveal=Math.min(1,ribbonReveal+(ribbonReveal<.72?.052:.105));if(ribbonReveal>=1)ribbonRevealActive=false}
-        const top=ctx.createLinearGradient(0,mid-max,0,mid-4),mirror=ctx.createLinearGradient(0,mid+4,0,mid+max*.64);
-        top.addColorStop(0,`rgba(${accent},.012)`);top.addColorStop(.58,`rgba(${accent},.16)`);top.addColorStop(.84,`rgba(${accent},.34)`);top.addColorStop(1,`rgba(${accent},.9)`);
-        mirror.addColorStop(0,`rgba(${accent},.648)`);mirror.addColorStop(.55,`rgba(${accent},.24)`);mirror.addColorStop(1,`rgba(${accent},.025)`);
-        const caps=new Path2D(),mirrorCaps=new Path2D();ctx.save();ctx.globalCompositeOperation="lighter";
-        for(let i=0;i<count;i++){const edge=Math.min(i+1,count-i)/(count*.5);if(edge>ribbonReveal)continue;const source=Math.min(total-1,Math.floor(i*stride)),x=waveX+i*cell+gap*.5,topH=3+ribbonFast[source]*max,bottomH=2+ribbonSlow[source]*max*.62,topY=mid-4-topH,bottomY=mid+4+bottomH;ctx.fillStyle=top;ctx.fillRect(x,topY,barW,topH);ctx.fillStyle=mirror;ctx.fillRect(x,mid+4,barW,bottomH);caps.moveTo(x,topY+.5);caps.lineTo(x+barW,topY+.5);mirrorCaps.moveTo(x,bottomY-.5);mirrorCaps.lineTo(x+barW,bottomY-.5)}
-        ctx.lineWidth=1;ctx.strokeStyle=`rgba(${accent},1)`;ctx.shadowColor=`rgb(${accent})`;ctx.shadowBlur=8.4;ctx.stroke(caps);ctx.globalAlpha=.456;ctx.shadowBlur=4.8;ctx.stroke(mirrorCaps);ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.fillStyle="rgba(255,255,255,.11)";ctx.fillRect(0,mid-1,w,2);let progressX=0,progressWidth=w*visualProgress;if(ribbonEraseActive){const t=Math.min(1,(performance.now()-ribbonEraseStart)/900),eased=1-Math.pow(1-t,3),erased=ribbonEraseFrom*eased;progressX=w*erased;progressWidth=w*Math.max(0,ribbonEraseFrom-erased);if(t>=1){ribbonEraseActive=false;visualProgress=0}}if(progressWidth>.02){ctx.shadowBlur=10;ctx.fillStyle=`rgba(${accent},.828)`;ctx.fillRect(progressX,mid-1.5,progressWidth,3)}ctx.restore();
+        const total = ribbonFast.length, count = 36, bins = frequencyBins(total),
+          mid = h * .618, max = h * .3, waveW = w * .618,
+          waveX = (w - waveW) * .5, cell = waveW / count,
+          gap = Math.max(1.5, cell * .3), barW = Math.max(1, cell - gap);
+        const attack = blend(.38, frames), release = blend(.13, frames),
+          slowAttack = blend(.16, frames), slowRelease = blend(.055, frames);
+        for (let i = 0; i < total; i++) {
+          let sum = 0;
+          for (let q = -2; q <= 2; q++)
+            sum += data[Math.max(0, Math.min(data.length - 1, bins[i] + q))];
+          const v = Math.pow(sum / 5 / 255, 1.08);
+          ribbonFast[i] += (v - ribbonFast[i]) * (v > ribbonFast[i] ? attack : release);
+          ribbonSlow[i] += (v - ribbonSlow[i]) * (v > ribbonSlow[i] ? slowAttack : slowRelease);
+          if (!v && ribbonFast[i] * max < .15) ribbonFast[i] = 0;
+          if (!v && ribbonSlow[i] * max * .62 < .15) ribbonSlow[i] = 0;
+        }
+        if (ribbonRevealActive) {
+          ribbonReveal = Math.min(1, ribbonReveal + (ribbonReveal < .72 ? .052 : .105) * frames);
+          if (ribbonReveal >= 1) ribbonRevealActive = false;
+        }
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.shadowColor = `rgb(${accent})`;
+        const opacity = ctx.globalAlpha;
+        const textures = getRibbonTextures(accent);
+        function drawSide(samples, direction, extent, texture, brightness, blur) {
+          const light = ctx.createLinearGradient(0, mid, 0, mid + direction * 10);
+          light.addColorStop(0, `rgba(${accent},0)`);
+          light.addColorStop(1, `rgba(${accent},${brightness})`);
+          let caps;
+          for (let i = 0; i < count; i++) {
+            if (Math.min(i + 1, count - i) / (count * .5) > ribbonReveal) continue;
+            const height = samples[Math.floor(i * total / count)] * extent;
+            if (height < .15) continue;
+            const x = waveX + i * cell + gap * .5;
+            // 间距和高光随柱体一起收回中线。
+            const y = mid + direction * Math.min(4, height * .8);
+            const tip = y + direction * (height - Math.min(.5, height / 2));
+            ctx.globalAlpha = opacity * Math.min(1, height / 5);
+            ctx.drawImage(texture, x, direction < 0 ? y - height : y, barW, height);
+            caps ??= new Path2D();
+            caps.moveTo(x, tip);
+            caps.lineTo(x + barW, tip);
+          }
+          ctx.globalAlpha = opacity;
+          if (!caps) return;
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = light;
+          ctx.shadowBlur = blur;
+          ctx.stroke(caps);
+          ctx.shadowBlur = 0;
+        }
+        drawSide(ribbonFast, -1, max, textures.main, 1, 8.4);
+        drawSide(ribbonSlow, 1, max * .62, textures.mirror, .456, 4.8);
+        let progressX = 0, progressWidth = w * visualProgress;
+        if (ribbonEraseActive && !audio.ended) ribbonEraseActive = false;
+        if (ribbonEraseActive) {
+          const t = Math.min(1, (performance.now() - ribbonEraseStart) / 900);
+          const erased = ribbonEraseFrom * (1 - Math.pow(1 - t, 3));
+          progressX = w * erased;
+          progressWidth = w * Math.max(0, ribbonEraseFrom - erased);
+          if (t >= 1) { ribbonEraseActive = false; visualProgress = 0; }
+        }
+        if (progressWidth > .02) {
+          // 仅光柱下方分段。两端直线和中间各段共用同一播放、擦除区间。
+          const segments = new Path2D();
+          const end = progressX + progressWidth;
+          function addPiece(x, slot, width) {
+            const from = Math.max(0, (progressX - x) / slot);
+            const to = Math.min(1, (end - x) / slot);
+            if (to > from)
+              segments.rect(x + (slot - width) / 2 + from * width, mid - 1.5, (to - from) * width, 3);
+          }
+          addPiece(0, waveX, waveX);
+          for (let i = 0; i < count && waveX + i * cell < end; i++)
+            addPiece(waveX + i * cell, cell, barW);
+          addPiece(waveX + waveW, waveX, waveX);
+          ctx.shadowBlur = 10;
+          ctx.fillStyle = `rgba(${accent},.828)`;
+          ctx.fill(segments);
+        }
+        ctx.restore();
       }
       function draw() {
         cancelAnimationFrame(raf);
+        let previousFrame = null;
         const loop = (now) => {
           if (!visualizationRunning || (!visualEnabled && !visualTransitioning) || document.hidden) {
             visualizationRunning = false; raf = 0; return;
           }
+          const dt = previousFrame === null ? 1000 / 60 : Math.max(0, Math.min(80, now - previousFrame));
+          previousFrame = now;
+          const frames = dt / (1000 / 60);
           resize();
           const w = viewW || canvas.clientWidth,
             h = viewH || canvas.clientHeight,
@@ -490,7 +689,7 @@
               .trim(),
             base = Math.min(w, h) * 0.205;
           ctx.clearRect(0, 0, w, h);
-          visualFade += ((audio.src ? 1 : 0) - visualFade) * 0.025;
+          visualFade += ((audio.src ? 1 : 0) - visualFade) * blend(.025, frames);
           ctx.save();
           ctx.globalAlpha = Math.min(1, visualFade);
           if (document.querySelector(".visual").classList.contains("has-bg")) {
@@ -509,22 +708,27 @@
             ctx.fillRect(0, 0, w, h);
           }
           let energy = 0;
-          if (visualMode === "ribbon") drawRibbon(w, h, accent);
+          if (visualMode === "ribbon") drawRibbon(w, h, accent, frames);
           else if (analyser) {
-            waveformFade += ((waveformStarted ? 1 : 0) - waveformFade) * 0.035;
+            waveformFade += ((waveformStarted ? 1 : 0) - waveformFade) * blend(.035, frames);
             ctx.save();
             let reveal = Math.max(0, Math.min(1, waveformFade)),
               revealEnd = -Math.PI / 2 + Math.PI * 2 * reveal;
-            ctx.beginPath();
-            ctx.moveTo(cx, cy);
-            ctx.arc(cx, cy, Math.hypot(w, h), -Math.PI / 2, revealEnd);
-            ctx.closePath();
-            ctx.clip();
+            if (reveal < .999) {
+              ctx.beginPath();
+              ctx.moveTo(cx, cy);
+              ctx.arc(cx, cy, Math.hypot(w, h), -Math.PI / 2, revealEnd);
+              ctx.closePath();
+              ctx.clip();
+            }
             analyser.getByteFrequencyData(data);
             let n = document.fullscreenElement ? 160 : 192,
               bins = frequencyBins(n),
-              raw = sampleRaw,
-              values = sampleValues;
+              raw = sampleRaw;
+            prepareRing(n);
+            const attack = blend(.24, frames), release = blend(.1, frames),
+              lag = 1 - Math.exp(-dt / 145), tail = 1 - Math.exp(-dt / 220),
+              wake = 1 - Math.exp(-dt / 260);
             for (let i = 0; i < n; i++) {
               let b = bins[i],
                 v = 0;
@@ -542,63 +746,21 @@
                 ws += weight;
               }
               v /= ws;
-              smoothRing[i] +=
-                (v - smoothRing[i]) * (v > smoothRing[i] ? 0.24 : 0.1);
-              values[i] = smoothRing[i];
-              if (i < n * 0.28) energy += values[i] / (n * 0.28);
+              smoothRing[i] += (v - smoothRing[i]) * (v > smoothRing[i] ? attack : release);
+              ringEcho[i] += (smoothRing[i] - ringEcho[i]) * lag;
+              ringTail[i] += (ringEcho[i] - ringTail[i]) * tail;
+              ringWake[i] += (ringTail[i] - ringWake[i]) * wake;
+              if (i < n * .28) energy += smoothRing[i] / (n * .28);
             }
             let glowTarget = Math.min(1, Math.max(0.12, energy * 1.7));
             centerGlow +=
               (glowTarget - centerGlow) *
-              (glowTarget > centerGlow ? 0.2 : 0.065);
-            spawnParticles(cx, cy, base, accent, energy, now || 0);
+              blend(glowTarget > centerGlow ? .2 : .065, frames);
+            spawnParticles(cx, cy, base, Math.min(w, h), now, dt);
             ctx.save();
             ctx.translate(cx, cy);
             ctx.globalCompositeOperation = "lighter";
-            const ringPath = new Path2D();
-            for (let i = 0; i <= n; i++) {
-              let j = i % n,
-                a = (i / n) * Math.PI * 2 - Math.PI / 2,
-                v = values[j],
-                r = base + v * Math.min(w, h) * 0.19,
-                x = Math.cos(a) * r,
-                y = Math.sin(a) * r;
-              i ? ringPath.lineTo(x, y) : ringPath.moveTo(x, y);
-            }
-            ringPath.closePath();
-            const glowLayers = [
-              { blur: 58, width: 8, alpha: 0.04 },
-              { blur: 38, width: 6, alpha: 0.07 },
-              { blur: 22, width: 3.8, alpha: 0.13 },
-              { blur: 10, width: 2, alpha: 0.27 },
-            ];
-            ctx.shadowColor = `rgb(${accent})`;
-            for (const g of glowLayers) {
-              ctx.strokeStyle = `rgba(${accent},${g.alpha})`;
-              ctx.lineWidth = g.width;
-              ctx.shadowBlur = g.blur;
-              ctx.stroke(ringPath);
-            }
-            ctx.strokeStyle = `rgba(${accent},.82)`;
-            ctx.lineWidth = 1.45;
-            ctx.shadowBlur = 5;
-            ctx.stroke(ringPath);
-            ctx.beginPath();
-            for (let i = 0; i <= n; i++) {
-              let j = i % n,
-                a = (i / n) * Math.PI * 2 - Math.PI / 2,
-                v = values[j],
-                r = base - v * Math.min(w, h) * 0.045,
-                x = Math.cos(a) * r,
-                y = Math.sin(a) * r;
-              i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-            }
-            ctx.closePath();
-            ctx.strokeStyle = "rgba(255,255,255,.18)";
-            ctx.lineWidth = 0.85;
-            ctx.shadowBlur = 3;
-            ctx.stroke();
-            ctx.shadowBlur = 0;
+            strokeRing(accent, base, Math.min(w, h), n);
             let ring = ctx.createRadialGradient(
               0,
               0,
@@ -631,7 +793,7 @@
           trackTransition = Math.max(0, trackTransition - 0.018);
           visualProgress +=
             (targetProgress - visualProgress) *
-            (targetProgress < visualProgress ? 0.18 : 0.075);
+            blend(targetProgress < visualProgress ? .18 : .075, frames);
           if (progressWipe < 1) {
             let t = Math.min(
               1,
@@ -650,7 +812,7 @@
           ctx.strokeStyle = `rgba(${accent},.656)`;
           ctx.lineWidth = 3.2;
           ctx.shadowColor = `rgb(${accent})`;
-          ctx.shadowBlur = 32;
+          ctx.shadowBlur = 12;
           if (progressWipe < 1 && progressWipeFrom > 0.001) {
             let wipeAngle = startA + Math.PI * 2 * progressWipe,
               oldEnd = startA + Math.PI * 2 * progressWipeFrom;
@@ -673,7 +835,7 @@
           }
           ctx.restore();
           }
-          if (visualMode !== "ribbon") paintParticles(accent);
+          if (visualMode !== "ribbon") paintParticles(accent, now);
           ctx.restore();
           raf = requestAnimationFrame(loop);
         };
