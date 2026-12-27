@@ -1,4 +1,4 @@
-# Chroma Audio Player 1.5.0 — Library & Appearance
+# Chroma Audio Player 1.5.1 — Visualizer & Playlist
 
 Chroma Audio is a customizable music player with synchronized lyrics, an
 equalizer and two visualizer modes. The release combines the template,
@@ -75,7 +75,7 @@ release, run:
 node build.mjs
 ```
 
-The output is written to `chroma-audio-player-release-1.5.0.bundled.html`. The
+The output is written to `chroma-audio-player-release-1.5.1.bundled.html`. The
 version string in the footer comes from `const version` at the top of
 `build.mjs`. Copy the bundle to `../index.html` to update the main entry.
 

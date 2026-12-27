@@ -33,6 +33,8 @@ The project itself started as a tiny HTML test for extracting the dominant color
 
 Open Playlist and click + to add tracks, or use the folder icon to import music from a folder and its subfolders. Drag a track to change its position. The browser remembers the edited list and the selected track. If you see “Saving…”, wait for it to finish before closing the page. Edit the playlist in one tab at a time.
 
+When you open the playlist, it scrolls to the selected track only if the row is partly or fully out of view. Hover over a truncated title in the playlist or player to read it. Move the pointer away to let the title slide back.
+
 The player saves track tags and frequency ranges in IndexedDB. It analyzes up to two tracks at a time and gives the selected track priority. On later visits it reuses saved results. Clearing site data also removes the playlist and cache.
 
 #### Lyrics
@@ -43,7 +45,9 @@ You can also drop lyrics with audio or bind a file manually. Keep the original f
 
 #### Spectrum Visualization
 
-A real-time spectrum is rendered on a Canvas. The audio data is sampled in 192 frequency bands and the drawing adapts to the current window size. The visualization also works in fullscreen mode, where the band count adjusts automatically.
+Ring mode draws three trailing outlines and three progressively fainter inner contours. Bass hits trigger short bursts of particles. The ring uses 192 frequency bands in the normal view and 160 in fullscreen.
+
+Level ribbon mode displays 36 bars with softer reflections. The progress line shows only the played portion. It runs continuously on either side of the bars and splits into one segment per bar in the middle. The bars and their highlights fade away in silence.
 
 #### Spectrum Comparison
 
@@ -83,7 +87,7 @@ Open [index.html](index.html) in a modern browser. Drag audio files onto the win
 
 ### 🧩 Source Code
 
-The single-file release is built from the [1.5.0 source tree](chroma-audio-player-1.5.0-source/).
+The single-file release is built from the [1.5.1 source tree](chroma-audio-player-1.5.1-source/).
 
 - `page.template.html` — page structure and SVG icons
 - `styles/` — base, player, appearance, equalizer, playlist, spectrum, responsive, lyrics CSS
@@ -93,11 +97,11 @@ The single-file release is built from the [1.5.0 source tree](chroma-audio-playe
 After editing, rebuild with:
 
 ```sh
-cd chroma-audio-player-1.5.0-source
+cd chroma-audio-player-1.5.1-source
 node build.mjs
 ```
 
-Copy the generated `chroma-audio-player-release-1.5.0.bundled.html` to the project root as `index.html`. See the [source guide](chroma-audio-player-1.5.0-source/README.md) for browser tests.
+Copy the generated `chroma-audio-player-release-1.5.1.bundled.html` to the project root as `index.html`. See the [source guide](chroma-audio-player-1.5.1-source/README.md) for browser tests.
 
 ### 🤖 Development Note
 
@@ -114,7 +118,9 @@ This project is an AI-assisted creation. The author provided the product ideas, 
 
 Built through iterative development with AI, from early betas to the current release series. The newest version always lives in `index.html`; older versions are archived in the `archive/` directory. Version milestones are marked with git tags.
 
-**1.5.0 · Library & Appearance** adds folder import with same-directory LRC pairing, saves playlist edits and reuses track tags and spectrum analysis. Preview the visualizer modes in settings and choose which photo color to apply.
+**1.5.1 · Visualizer & Playlist** adds trailing ring contours and beat particles, refines the level ribbon and reduces redundant drawing. Opening the playlist reveals the selected track. Hover over a truncated title to read it in full.
+
+**[1.5.0 · Library & Appearance](archive/chroma-audio-player-release-1.5.0.html)** adds folder import with same-directory LRC pairing, saves playlist edits and reuses track tags and spectrum analysis. Preview the visualizer modes in settings and choose which photo color to apply.
 
 **[1.4.0](archive/chroma-audio-player-release-1.4.0.html)** introduced synchronized lyrics, automatic encoding detection, duration checks and a three-line overlay alongside the ring.
 
@@ -159,6 +165,8 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 打开左上角的「播放列表」，点击「+」添加音频，或点击文件夹图标导入整个文件夹及其子目录。拖动曲目即可调整顺序，浏览器会记住编辑后的列表和当前选中的曲目。看到「保存中…」时，请等保存完成再关闭页面。建议一次只在一个标签页编辑歌单。
 
+打开播放列表时，如果当前曲目没有完整显示，列表会自动滚动到该曲目。将鼠标悬停在曲目行或播放器中被截断的歌名上，歌名会滚动显示，移开后平滑返回。
+
 播放器会将歌曲标签和频谱分析结果保存在浏览器的 IndexedDB 中。首次导入时最多同时分析两首，优先处理当前选中的歌曲。再次打开时会复用已有结果。清除站点数据也会清除歌单和缓存。
 
 #### 歌词
@@ -169,7 +177,9 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 #### 频谱可视化
 
-频谱实时绘制在 Canvas 画布上。音频数据按 192 个频段采样，画面随窗口尺寸自适应。支持全屏模式，全屏时频段数自动调整以获得最佳观感。
+环形模式的外圈有三道延迟轮廓，三道内圈向圆心逐渐变淡。低频鼓点会触发短暂的粒子效果。常规窗口使用 192 个频段，全屏时使用 160 个。
+
+电平带由 36 根光柱和下方的倒影组成。进度线只显示已播放部分，在光柱两侧保持连续，在中间按光柱分段。静音时，光柱和顶端高光会逐渐消失。
 
 #### 频谱对比
 
@@ -209,7 +219,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 ### 🧩 源码（模块化）
 
-单文件发行版由 [1.5.0 模块化源码](chroma-audio-player-1.5.0-source/) 构建。
+单文件发行版由 [1.5.1 模块化源码](chroma-audio-player-1.5.1-source/) 构建。
 
 - `page.template.html` — 页面结构与 SVG 图标
 - `styles/` — 基础、播放器、外观、均衡器、播放列表、频谱、响应式、歌词样式
@@ -219,11 +229,11 @@ The author is not a front-end developer — this project is an AI-assisted creat
 修改源码后重新构建：
 
 ```sh
-cd chroma-audio-player-1.5.0-source
+cd chroma-audio-player-1.5.1-source
 node build.mjs
 ```
 
-将生成的 `chroma-audio-player-release-1.5.0.bundled.html` 复制为项目根目录的 `index.html`。浏览器测试步骤见[源码说明](chroma-audio-player-1.5.0-source/README.md)。
+将生成的 `chroma-audio-player-release-1.5.1.bundled.html` 复制为项目根目录的 `index.html`。浏览器测试步骤见[源码说明](chroma-audio-player-1.5.1-source/README.md)。
 
 ### 🤖 开发说明
 
@@ -240,7 +250,9 @@ node build.mjs
 
 通过与 AI 的迭代开发构建，从早期 Beta 到当前 Release 系列。最新版本始终位于 `index.html`，旧版本归档在 `archive/` 目录。版本里程碑以 Git Tag 标记。
 
-**1.5.0 · 曲库与外观** 支持导入文件夹并配对同目录下的同名 LRC，保存歌单编辑结果，复用歌曲标签和频谱分析结果。设置中可以预览可视化效果，也可以自行选择照片提取色。
+**1.5.1 · 可视化与播放列表** 为圆环加入延迟轮廓和鼓点粒子，优化电平带渐变与分段进度线，减少重复绘制。打开播放列表时自动定位当前曲目，悬停可滚动查看完整歌名。
+
+**[1.5.0 · 曲库与外观](archive/chroma-audio-player-release-1.5.0.html)** 支持导入文件夹并配对同目录下的同名 LRC，保存歌单编辑结果，复用歌曲标签和频谱分析结果。设置中可以预览可视化效果，也可以自行选择照片提取色。
 
 **[1.4.0](archive/chroma-audio-player-release-1.4.0.html)** 加入同步歌词、编码识别和时长校验，支持三行滚动显示。环形模式下圆环左移，为歌词留出空间。
 
