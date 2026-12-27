@@ -134,6 +134,140 @@ async function testAnalysis(browser, url) {
   await page.close();
 }
 
+async function testPlaylistView(browser, url) {
+  const page = await browser.newPage({ reducedMotion: "no-preference" });
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(url);
+  await page.waitForFunction(() => !restoring);
+  const longName = "漫长的夏日 · Summer Evening (Extended Mix) ".repeat(5).trim();
+  await page.evaluate((name) => {
+    for (let i = 0; i < 80; i++) {
+      tracks.push({ id: String(i), file: new File([], (i === 50 ? name : "Song " + i) + ".wav") });
+    }
+    currentTrack = 50;
+    renderPlaylist();
+    $("#trackName").textContent = name;
+  }, longName);
+  await page.click("#playlistBtn");
+  await page.waitForFunction(() => {
+    const view = playlistEl.getBoundingClientRect();
+    const row = playlistEl.querySelector(".on").getBoundingClientRect();
+    return Math.abs(row.top + row.bottom - view.top - view.bottom) < 2;
+  });
+  const row = page.locator(".playlist-item.on");
+  await row.hover();
+  await page.waitForFunction(() => {
+    const text = document.querySelector(".playlist-item.on .playlist-name .scrolling-title");
+    return text && new DOMMatrix(getComputedStyle(text).transform).m41 < -15;
+  });
+  // 同步移出并检查回程中点，避免依赖测试机的帧率。
+  await row.evaluate((el) => {
+    const span = el.querySelector(".scrolling-title");
+    const offset = () => new DOMMatrix(getComputedStyle(span).transform).m41;
+    const before = offset();
+    el.dispatchEvent(new PointerEvent("pointerleave"));
+    const [back] = span.getAnimations();
+    if (!back || Math.abs(offset() - before) > 1) throw Error("Title jumped on leave");
+    back.currentTime = back.effect.getTiming().duration / 2;
+    if (!(before < offset() && offset() < 0)) throw Error("No smooth title return");
+  });
+  await page.locator('[data-i="49"]').hover();
+  await page.waitForTimeout(600);
+  assert.equal(await page.locator(".scrolling-title").count(), 0);
+  assert.equal(await row.locator(".playlist-name").textContent(), longName);
+  const position = await page.evaluate(() => {
+    playlistEl.scrollTop += 100;
+    return playlistEl.scrollTop;
+  });
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "playlistBtn");
+  await page.click("#playlistBtn");
+  await page.waitForSelector("#closePlaylist:focus");
+  assert.equal(await page.evaluate(() => playlistEl.scrollTop), position);
+  await page.evaluate(() => smoothPlaylistScroll(120));
+  await page.waitForFunction(() => !playlistScrollRAF);
+  assert.ok(Math.abs(await page.evaluate(() => playlistEl.scrollTop) - position - 120) < 1);
+  await page.click("#closePlaylist");
+  await page.locator("#trackName").hover();
+  await page.waitForSelector("#trackName .scrolling-title");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.move(0, 0);
+  await page.locator("#trackName").hover();
+  await page.waitForFunction(() => $("#trackName").title === $("#trackName").textContent);
+  assert.equal(await page.locator(".scrolling-title").count(), 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log("PASS  playlist position, long and short titles, Escape and reduced motion");
+}
+
+async function testVisualizer(browser, url) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(url);
+  await page.waitForFunction(() => !restoring);
+  const result = await page.evaluate(() => {
+    startVisualization();
+    const idle = !visualizationRunning;
+    stopVisualization();
+    initAudioGraph();
+    resetVisualizerSamples();
+    canvas.width = 1200;
+    canvas.height = 400;
+    ribbonRevealActive = false;
+    ribbonReveal = 1;
+    let level = 0;
+    analyser.getByteFrequencyData = (samples) => samples.fill(level);
+    const paint = (progress, frames = 1) => {
+      ctx.clearRect(0, 0, 1200, 400);
+      visualProgress = progress;
+      drawRibbon(1200, 400, "230,110,180", frames);
+    };
+    // 读中线的实色部分，排除边缘泛光。左右各一条直线，中间 36 段。
+    function runs(progress) {
+      paint(progress);
+      const pixels = ctx.getImageData(0, 247, 1200, 1).data;
+      let count = 0, on = false;
+      for (let x = 0; x < 1200; x++) {
+        const lit = pixels[x * 4 + 3] > 120;
+        if (lit && !on) count++;
+        on = lit;
+      }
+      return count;
+    }
+    const counts = [0, .1, .5, .9, 1].map(runs);
+    const blank = () => !ctx.getImageData(0, 0, 1200, 400).data.some(Boolean);
+    level = 220;
+    paint(0);
+    const visible = !blank();
+    level = 0;
+    paint(0, 180);
+    const silent = blank();
+    Object.defineProperty(audio, "ended", { value: true, configurable: true });
+    ribbonEraseActive = true;
+    ribbonEraseStart = performance.now() - 1000;
+    ribbonEraseFrom = 1;
+    paint(1);
+    const erased = blank() && !ribbonEraseActive && visualProgress === 0;
+    prepareRing(192);
+    data.fill(255);
+    spawnParticles(600, 200, 82, 400, 1000, 16);
+    const beat = particles.length > 0;
+    prepareRing(160);
+    paintParticles("230,110,180", 2300);
+    return { idle, counts, visible, silent, erased, beat, expired: !particles.length };
+  });
+  assert.deepEqual(result, {
+    idle: true, counts: [0, 1, 19, 38, 38], visible: true, silent: true,
+    erased: true, beat: true, expired: true,
+  });
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log("PASS  idle canvas, ribbon layout, silence, end wipe and beat particles");
+}
+
 async function run() {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chroma-playlist-"));
@@ -274,6 +408,8 @@ async function run() {
     assert.deepEqual(errors, []);
     console.log("PASS  v1/v2 migration, stable independent IDs and second reload");
     await testAnalysis(browser, page.url());
+    await testPlaylistView(browser, page.url());
+    await testVisualizer(browser, page.url());
   } finally {
     await browser.close();
     if (path.dirname(dir) === path.resolve(os.tmpdir()) && path.basename(dir).startsWith("chroma-playlist-")) {
