@@ -211,8 +211,11 @@
         document.body.style.top = "";
         scrollTo(0, lockY);
       }
-      function setPanel(id, on, trigger, focus) {
+      function setPanel(id, on) {
         let d = $(id);
+        const playlist = id === "#playlistDrawer";
+        const trigger = playlist ? "#playlistBtn" : "#settingsBtn";
+        const focus = playlist ? "#closePlaylist" : "#closeDrawer";
         if (on) {
           if (openPanel && openPanel !== id) setPanel(openPanel, false);
           openPanel = id;
@@ -221,8 +224,14 @@
           d.setAttribute("aria-hidden", "false");
           d.classList.add("on");
           $("#mask").classList.add("on");
-          requestAnimationFrame(() => $(focus).focus({ preventScroll: true }));
+          requestAnimationFrame(() => {
+            if (openPanel === id) $(focus).focus({ preventScroll: true });
+          });
         } else {
+          if (playlist) {
+            stopTitleScroll();
+            stopSmoothPlaylistScroll();
+          }
           if (d.contains(document.activeElement))
             $(trigger).focus({ preventScroll: true });
           d.classList.remove("on");
@@ -236,11 +245,11 @@
         }
       }
       function drawer(on) {
-        setPanel("#drawer", on, "#settingsBtn", "#closeDrawer");
+        setPanel("#drawer", on);
       }
       function playlistDrawer(on) {
-        setPanel("#playlistDrawer", on, "#playlistBtn", "#closePlaylist");
-        if (on) requestAnimationFrame(syncPlaylistScrollbar);
+        setPanel("#playlistDrawer", on);
+        if (on) pageReady.then(() => requestAnimationFrame(revealCurrentTrack));
       }
       $("#settingsBtn").onclick = () => drawer(true);
       $("#closeDrawer").onclick = () => drawer(false);

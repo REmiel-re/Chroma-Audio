@@ -306,6 +306,11 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      .scrolling-title {
+        display: block;
+        width: max-content;
+        pointer-events: none;
+      }
       .playlist-meta {
         margin-top: 3px;
         font-size: 10px;

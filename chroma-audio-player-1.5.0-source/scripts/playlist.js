@@ -276,7 +276,87 @@
           t.file.name.replace(/\.[^.]+$/, "")
         );
       }
+      // 只在悬停稳定后测量一个标题，不遍历整份播放列表。
+      const reduceTitleMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      let titleTimer = 0, movingTitle = null, titleAnimation = null, titleHint = null;
+      // 移到相邻行时，上一行独立回位，不被下一行的悬停计时打断。
+      let titleReturn = null;
+      function finishTitleReturn() {
+        if (!titleReturn) return;
+        const { span, animation } = titleReturn;
+        titleReturn = null;
+        animation.onfinish = null;
+        animation.cancel();
+        if (span.isConnected) span.replaceWith(span.textContent);
+      }
+      function resetTitle(smooth) {
+        clearTimeout(titleTimer);
+        titleHint?.removeAttribute("title");
+        titleHint = null;
+        const span = movingTitle;
+        const transform = smooth && span?.isConnected && !reduceTitleMotion.matches
+          ? getComputedStyle(span).transform : "none";
+        titleAnimation?.cancel();
+        titleAnimation = null;
+        movingTitle = null;
+        // 后台元数据可能已经替换了标题，不能把旧文件名写回去。
+        if (!span?.isConnected) return;
+        const distance = transform === "none" ? 0 : Math.abs(new DOMMatrix(transform).m41);
+        if (distance < 1) {
+          span.replaceWith(span.textContent);
+          return;
+        }
+        const animation = span.animate([{ transform }, { transform: "translateX(0)" }], {
+          duration: Math.min(460, 200 + distance * .85),
+          easing: "cubic-bezier(.25,.65,.3,1)",
+        });
+        titleReturn = { span, animation };
+        animation.onfinish = finishTitleReturn;
+      }
+      function stopTitleScroll() {
+        finishTitleReturn();
+        resetTitle(false);
+      }
+      function leaveTitle() { resetTitle(true); }
+      function previewTitle(e) {
+        if (e.pointerType === "touch" || e.buttons || dragActive) return;
+        leaveTitle();
+        const host = e.currentTarget;
+        const title = host.id === "trackName" ? host : host.querySelector(".playlist-name");
+        if (reduceTitleMotion.matches) {
+          if (title.scrollWidth > title.clientWidth) {
+            titleHint = title;
+            title.title = title.textContent;
+          }
+          return;
+        }
+        titleTimer = setTimeout(() => {
+          if (!host.isConnected || !host.matches(":hover") || dragActive || dragCandidate) return;
+          finishTitleReturn();
+          const distance = title.scrollWidth - title.clientWidth;
+          if (distance <= 0) return;
+          movingTitle = document.createElement("span");
+          movingTitle.className = "scrolling-title";
+          movingTitle.textContent = title.textContent;
+          title.replaceChildren(movingTitle);
+          // 匀速读到末尾，停留后原路返回。两端各停一秒。
+          const travel = Math.max(700, distance / 36 * 1000);
+          const end = `translateX(-${distance}px)`;
+          const duration = travel + 1000;
+          titleAnimation = movingTitle.animate([
+            { transform: "translateX(0)" },
+            { transform: "translateX(0)", offset: 500 / duration },
+            { transform: end, offset: 1 - 500 / duration },
+            { transform: end },
+          ], { duration, iterationStart: 500 / duration, direction: "alternate", iterations: Infinity });
+        }, 500);
+      }
+      $("#trackName").onpointerenter = previewTitle;
+      $("#trackName").onpointerleave = leaveTitle;
+      reduceTitleMotion.addEventListener("change", stopTitleScroll);
+      window.addEventListener("resize", stopTitleScroll);
       function renderPlaylist() {
+        stopTitleScroll();
         renderLibraryStatus();
         $("#previous").disabled =
           currentTrack < 0 || (currentTrack <= 0 && !listLoop);
@@ -297,6 +377,8 @@
         $("#playlist")
           .querySelectorAll(".playlist-item")
           .forEach((el) => {
+            el.onpointerenter = previewTitle;
+            el.onpointerleave = leaveTitle;
             el.onclick = (e) => {
               if (suppressPlaylistClick || dragActive || dragCandidate) {
                 e.preventDefault();
@@ -309,6 +391,7 @@
               } else selectTrack(+el.dataset.i, isPlaybackActive());
             };
             el.onpointerdown = (e) => {
+              stopTitleScroll();
               if (e.button !== 0 || e.target.closest("[data-remove]")) return;
               dragCandidate = el;
               dragStartX = e.clientX;
@@ -374,6 +457,19 @@
         }
         playlistScrollTarget = playlistEl.scrollTop;
       }
+      function revealCurrentTrack() {
+        if (!$("#playlistDrawer").classList.contains("on") || dragActive || scrollDrag) return;
+        stopSmoothPlaylistScroll();
+        const row = playlistEl.querySelector(".playlist-item.on");
+        if (row) {
+          const view = playlistEl.getBoundingClientRect(), item = row.getBoundingClientRect();
+          if (item.top < view.top - .5 || item.bottom > view.bottom + .5) {
+            playlistEl.scrollTop += (item.top + item.bottom - view.top - view.bottom) / 2;
+            playlistScrollTarget = playlistEl.scrollTop;
+          }
+        }
+        syncPlaylistScrollbar();
+      }
       function smoothPlaylistScroll(delta) {
         if (scrollDrag) return;
         let max = Math.max(
@@ -394,9 +490,10 @@
             playlistScrollRAF = 0;
             return;
           }
-          let d = playlistScrollTarget - playlistEl.scrollTop;
-          playlistEl.scrollTop += d * 0.22;
-          if (Math.abs(d) > 0.45) {
+          const before = playlistEl.scrollTop, d = playlistScrollTarget - before;
+          playlistEl.scrollTop = before + d * .22;
+          // 浏览器可能将不足一个物理像素的步长取整为零。
+          if (Math.abs(d) > .45 && playlistEl.scrollTop !== before) {
             syncPlaylistScrollbar();
             playlistScrollRAF = requestAnimationFrame(step);
           } else {
