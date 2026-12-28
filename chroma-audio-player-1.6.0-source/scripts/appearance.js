@@ -11,6 +11,15 @@
         $("#modeRing").setAttribute("aria-pressed", String(visualMode === "ring"));
         $("#modeRibbon").setAttribute("aria-pressed", String(visualMode === "ribbon"));
         $("#fullscreenBtn").disabled = !visualEnabled;
+        for (const [button, on] of [
+          [$("#parallaxToggle"), parallaxEnabled],
+          [$("#idleMotionToggle"), idleMotionEnabled],
+        ]) {
+          button.classList.toggle("on", on);
+          button.setAttribute("aria-checked", String(on));
+        }
+        $("#idleMotionToggle").disabled = !parallaxEnabled;
+        $(".idle-motion-row").classList.toggle("disabled", !parallaxEnabled);
       }
       function setVisualizationEnabled(enabled) {
         const next = !!enabled;
@@ -68,6 +77,16 @@
         saveState();
       }
       $("#visualToggle").onclick = () => setVisualizationEnabled(!visualEnabled);
+      $("#parallaxToggle").onclick = () => {
+        parallaxEnabled = !parallaxEnabled;
+        updateVisualControls();
+        saveState();
+      };
+      $("#idleMotionToggle").onclick = () => {
+        idleMotionEnabled = !idleMotionEnabled;
+        updateVisualControls();
+        saveState();
+      };
       document.querySelectorAll("[data-visual-mode]").forEach((button) => {
         button.onclick = () => {
           const mode = button.dataset.visualMode;

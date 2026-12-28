@@ -359,6 +359,103 @@ async function testLyricsHandoff(browser, url) {
   console.log("PASS  ring position across first and cached lyric handoffs",result);
 }
 
+async function testFullscreenMotion(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 804 }, reducedMotion: "no-preference" });
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForFunction(() => !restoring);
+  const lines = Array.from({ length: 196 }, (_, i) =>
+    `[00:0${Math.floor(i / 100)}.${String(i % 100).padStart(2, "0")}]Line ${i}`).join("\n");
+  await page.setInputFiles("#audioInput", [
+    { name: "motion.wav", mimeType: "audio/wav", buffer: silentWav(1764044) },
+    { name: "motion.lrc", mimeType: "text/plain", buffer: Buffer.from(lines) },
+  ]);
+  await page.waitForFunction(() => !$("#play").disabled && Lyrics.entries.length);
+  await page.click("#play");
+  const enter = async () => {
+    await page.click("#fullscreenBtn");
+    await page.waitForFunction(() => document.fullscreenElement && visualEl.classList.contains("motion"));
+    assert.ok(await page.evaluate(() => spectrumRAF === 0));
+    assert.ok(await page.evaluate(() => getComputedStyle($("#motionBackdrop")).willChange.includes("transform")));
+  };
+  const exit = async () => {
+    await page.evaluate(() => document.exitFullscreen());
+    await page.waitForFunction(() => !visualEl.classList.contains("motion") && !ribbonPad);
+    assert.ok(await page.evaluate(() => getComputedStyle($("#motionBackdrop")).willChange === "auto"));
+    await page.evaluate(() => $("#spectrumCard").scrollIntoView());
+    await page.waitForFunction(() => spectrumRAF !== 0);
+    assert.ok(await page.evaluate(() => [canvas, $("#lyricPlane"), $("#motionPlane"), $("#motionBackdrop")]
+      .every(el => !el.style.transform)));
+  };
+  // Record the first frame, before any pointer or idle motion.
+  await page.evaluate(() => {
+    const frame = fullscreenMotion.frame;
+    document.documentElement.style.setProperty("--visual-bg", "linear-gradient(#143, #024)");
+    setPhotoBg(true);
+    window.tilts = [];
+    fullscreenMotion.frame = (...args) => {
+      frame(...args);
+      if (!canvas.style.transform) return;
+      window.tilts.push(Number(canvas.style.transform.match(/rotateY\(([-.\d]+)deg/)[1]));
+    };
+  });
+  await enter();
+  await page.waitForFunction(() => window.tilts.some(v => v > 14));
+  const tilts = await page.evaluate(() => window.tilts);
+  assert.equal(tilts[0], 0);
+  assert.ok(tilts.some(v => v > 3 && v < 12));
+  assert.ok(await page.evaluate(() => $("#lyricPlane").style.transform.includes("rotateY(-")));
+  // The silent ring has a transparent center and a soft glow just outside its stroke.
+  await page.waitForFunction(() => waveformFade >= .999);
+  const glow = await page.evaluate(() => {
+    const x = Math.round(canvas.width / 3), y = Math.round(canvas.height * .49);
+    const radius = Math.round(Math.min(canvas.width, canvas.height) * .205);
+    return [0, radius + 5, 2 * radius].map(dx => ctx.getImageData(x + dx, y, 1, 1).data[3]);
+  });
+  assert.equal(glow[0], 0);
+  assert.ok(glow[1] > 0);
+  assert.equal(glow[2], 0);
+  await page.mouse.move(40, 30);
+  await page.waitForFunction(() => window.tilts.at(-1) < 12);
+  // 6.4vh at 804px yields a fractional row height. Verify the last line still centers.
+  await page.waitForFunction(() => {
+    const track = $("#lyricsTrack"), row = $(".lyrics-row.on");
+    if (row?.textContent !== "Line 195") return false;
+    const translation = new DOMMatrix(getComputedStyle(track).transform).m42;
+    return Math.abs(row.offsetTop + translation - track.children[1].offsetTop) <= 1;
+  });
+  await page.evaluate(() => resize(true));
+  assert.ok(await page.evaluate(() => viewW === innerWidth && viewH === innerHeight));
+  await exit();
+  await page.evaluate(() => $("#modeRibbon").click());
+  await enter();
+  await page.mouse.move(1210, 690);
+  await page.waitForFunction(() => ribbonPad > 0 && $("#motionPlane").style.transform.includes("rotateY(7"));
+  assert.ok(await page.evaluate(() => !canvas.style.transform && !$("#lyricPlane").style.transform));
+  // A stationary pointer should yield to the camera, then take over again.
+  await page.waitForFunction(() => !$("#motionPlane").style.transform.includes("rotateY(7"));
+  await page.mouse.move(30, 120);
+  await page.waitForFunction(() => $("#motionPlane").style.transform.includes("rotateY(-7"));
+  await exit();
+  await page.evaluate(() => {
+    $("#idleMotionToggle").click();
+    $("#parallaxToggle").click();
+    $("#langBtn").click();
+  });
+  await page.reload();
+  await page.waitForFunction(() => !restoring);
+  assert.ok(await page.evaluate(() => !parallaxEnabled && !idleMotionEnabled &&
+    $("#idleMotionToggle").disabled && $("#parallaxLabel").textContent === "Fullscreen parallax"));
+  await page.click("#fullscreenBtn");
+  await page.waitForFunction(() => document.fullscreenElement);
+  assert.ok(await page.evaluate(() => !visualEl.classList.contains("motion") && !ribbonPad));
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log("PASS  fullscreen entry, ring & lyric planes, ribbon, idle motion, pointer takeover, exit and settings");
+}
+
 async function run() {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chroma-playlist-"));
@@ -502,6 +599,7 @@ async function run() {
     await testPlaylistView(browser, page.url());
     await testVisualizer(browser, page.url());
     await testLyricsHandoff(browser, page.url());
+    await testFullscreenMotion(browser, page.url());
   } finally {
     await browser.close();
     if (path.dirname(dir) === path.resolve(os.tmpdir()) && path.basename(dir).startsWith("chroma-playlist-")) {

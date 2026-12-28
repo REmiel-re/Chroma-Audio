@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 
-const version = "1.5.1";
+const version = "1.6.0";
 const source = new URL("./", import.meta.url);
 const read = (path) => readFile(new URL(path, source), "utf8");
 const template = await read("page.template.html");

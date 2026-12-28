@@ -13,6 +13,7 @@ A browser music player with real-time spectrum visualization, a 10-band equalize
 - **Cached track information** and frequency analysis for faster reopening
 - **Synced lyrics** from local `.lrc` files, with auto pairing and manual binding
 - **Real-time spectrum visualization**, ring and level-ribbon modes
+- **Fullscreen parallax** with optional idle camera motion
 - **Before/after spectrum comparison**, showing the effect of the equalizer
 - **10-band equalizer**
 - **Anti-clipping headroom control**
@@ -49,6 +50,12 @@ Ring mode draws three trailing outlines and three progressively fainter inner co
 
 Level ribbon mode displays 36 bars with softer reflections. The progress line shows only the played portion. It runs continuously on either side of the bars and splits into one segment per bar in the middle. The bars and their highlights fade away in silence.
 
+#### Fullscreen motion
+
+Open Appearance and find the visualizer settings. **Fullscreen parallax** lets you tilt the scene by moving the pointer. On wide screens the ring and lyrics move independently. The level ribbon and lyrics move together. With **Idle camera motion** enabled, the view drifts along a smooth, randomized path after five seconds of inactivity during playback. Move the pointer to take control again.
+
+Both settings are saved. Parallax starts off if your system requests reduced motion. Press Esc to return to the normal player.
+
 #### Spectrum Comparison
 
 The spectrum view superimposes two curves at the same time: one shows the frequency response before EQ adjustment, the other shows the live response after adjustment. This makes it easy to see exactly which frequency ranges are being boosted or cut.
@@ -77,9 +84,7 @@ Before the current track ends, the next track is preloaded in the background wit
 
 The mouse cursor is hidden across the entire interface to keep the viewing experience immersive. This design choice was inspired by websites the author has encountered.
 
-The overall atmosphere is deliberately calm and restrained — every visual effect stays subtle and nothing is flashy. This is not only a matter of taste, but also of resource load: measured on an RTX 4060 Laptop, the player keeps GPU usage around 20% to 30% during playback.
-
-In fullscreen mode, the current version exits only via the Esc key, which follows the standard behavior of the browser Fullscreen API.
+In fullscreen, the browser can reuse the photo and its shading as a single layer. The hidden EQ graph stops drawing while audio processing continues. The visualizer follows the browser’s refresh rate. GPU usage varies with screen resolution, refresh rate and browser.
 
 ### 🚀 Usage
 
@@ -87,21 +92,21 @@ Open [index.html](index.html) in a modern browser. Drag audio files onto the win
 
 ### 🧩 Source Code
 
-The single-file release is built from the [1.5.1 source tree](chroma-audio-player-1.5.1-source/).
+The single-file release is built from the [1.6.0 source tree](chroma-audio-player-1.6.0-source/).
 
 - `page.template.html` — page structure and SVG icons
 - `styles/` — base, player, appearance, equalizer, playlist, spectrum, responsive, lyrics CSS
-- `scripts/` — core, library, audio-analysis, playlist, player, interface, appearance, lyrics, drawer-scroll, tab-title, ring-shift JS
+- `scripts/` — core, library, audio-analysis, playlist, player, interface, appearance, lyrics, drawer-scroll, tab-title, ring-shift, fullscreen-motion JS
 - `build.mjs` — combines the source files into the single-file distributable
 
 After editing, rebuild with:
 
 ```sh
-cd chroma-audio-player-1.5.1-source
+cd chroma-audio-player-1.6.0-source
 node build.mjs
 ```
 
-Copy the generated `chroma-audio-player-release-1.5.1.bundled.html` to the project root as `index.html`. See the [source guide](chroma-audio-player-1.5.1-source/README.md) for browser tests.
+Copy the generated `chroma-audio-player-release-1.6.0.bundled.html` to the project root as `index.html`. See the [source guide](chroma-audio-player-1.6.0-source/README.md) for browser tests.
 
 ### 🤖 Development Note
 
@@ -118,7 +123,9 @@ This project is an AI-assisted creation. The author provided the product ideas, 
 
 Built through iterative development with AI, from early betas to the current release series. The newest version always lives in `index.html`; older versions are archived in the `archive/` directory. Version milestones are marked with git tags.
 
-**1.5.1 · Visualizer & Playlist** adds trailing ring contours and beat particles, refines the level ribbon and reduces redundant drawing. Opening the playlist reveals the selected track. Hover over a truncated title to read it in full.
+**1.6.0 · Fullscreen Motion** adds pointer parallax, idle camera motion and a gradual fullscreen entrance. It reduces background rendering, removes the broad halo around the ring and keeps long lyric tracks aligned.
+
+**[1.5.1 · Visualizer & Playlist](archive/chroma-audio-player-release-1.5.1.html)** adds trailing ring contours and beat particles, refines the level ribbon and reduces redundant drawing. Opening the playlist reveals the selected track. Hover over a truncated title to read it in full.
 
 **[1.5.0 · Library & Appearance](archive/chroma-audio-player-release-1.5.0.html)** adds folder import with same-directory LRC pairing, saves playlist edits and reuses track tags and spectrum analysis. Preview the visualizer modes in settings and choose which photo color to apply.
 
@@ -145,6 +152,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 - **曲目信息与频谱分析缓存**，再次打开时复用已有结果
 - **同步歌词**，支持本地 `.lrc` 自动配对与手动绑定
 - **实时频谱可视化**，环形与电平带两种模式
+- **全屏视差**，支持鼠标跟随和可选的闲时运镜
 - **频谱对比**，直观显示均衡器效果
 - **十段均衡器**
 - **防失真余量**控制
@@ -181,6 +189,12 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 电平带由 36 根光柱和下方的倒影组成。进度线只显示已播放部分，在光柱两侧保持连续，在中间按光柱分段。静音时，光柱和顶端高光会逐渐消失。
 
+#### 全屏运镜
+
+在「外观设置 → 可视化」中开启**全屏视差**，进入全屏后移动鼠标即可调整视角。宽屏下，圆环和歌词各自倾斜。电平带和歌词始终在同一平面上移动。开启**闲时运镜**后，播放时鼠标静止 5 秒，画面就会沿随机曲线缓慢移动。再次移动鼠标即可接管。
+
+播放器会记住两个开关的选择。首次使用时，如果系统启用了减少动态效果，全屏视差默认关闭。按 Esc 返回普通播放界面。
+
 #### 频谱对比
 
 频谱视图同时叠加两条曲线：一条显示均衡器调整前的频率响应，另一条显示调整后的实时响应。通过对比可以直观看到哪些频段被提升、哪些被衰减。
@@ -209,9 +223,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 整个界面隐藏鼠标光标，以保持沉浸式的观看体验。这一设计来源于作者浏览过的一些网站。
 
-整体氛围刻意保持冷静克制，所有视觉效果都尽量含蓄，不追求花哨。这既是个人喜好，也考虑到了前端资源负载：在 RTX 4060 Laptop 上实测，播放时 GPU 占用保持在 20% 至 30% 左右。
-
-全屏模式下，当前版本只能按 Esc 键退出，这是浏览器全屏 API 的标准行为。
+全屏运镜时，浏览器可以复用照片与遮罩组成的背景层。后台的均衡器频谱图暂停绘制，音频处理照常运行。可视化刷新率跟随浏览器，实际 GPU 占用会随分辨率、刷新率和浏览器而变化。
 
 ### 🚀 使用方法
 
@@ -219,21 +231,21 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 ### 🧩 源码（模块化）
 
-单文件发行版由 [1.5.1 模块化源码](chroma-audio-player-1.5.1-source/) 构建。
+单文件发行版由 [1.6.0 模块化源码](chroma-audio-player-1.6.0-source/) 构建。
 
 - `page.template.html` — 页面结构与 SVG 图标
 - `styles/` — 基础、播放器、外观、均衡器、播放列表、频谱、响应式、歌词样式
-- `scripts/` — 共享状态、曲库存储、音频分析、播放列表、播放器、交互、外观、歌词、抽屉滚动条、标签页标题、环心偏移脚本
+- `scripts/` — 共享状态、曲库存储、音频分析、播放列表、播放器、交互、外观、歌词、抽屉滚动条、标签页标题、环心偏移、全屏运镜脚本
 - `build.mjs` — 将源码打包为单文件发布版
 
 修改源码后重新构建：
 
 ```sh
-cd chroma-audio-player-1.5.1-source
+cd chroma-audio-player-1.6.0-source
 node build.mjs
 ```
 
-将生成的 `chroma-audio-player-release-1.5.1.bundled.html` 复制为项目根目录的 `index.html`。浏览器测试步骤见[源码说明](chroma-audio-player-1.5.1-source/README.md)。
+将生成的 `chroma-audio-player-release-1.6.0.bundled.html` 复制为项目根目录的 `index.html`。浏览器测试步骤见[源码说明](chroma-audio-player-1.6.0-source/README.md)。
 
 ### 🤖 开发说明
 
@@ -250,7 +262,9 @@ node build.mjs
 
 通过与 AI 的迭代开发构建，从早期 Beta 到当前 Release 系列。最新版本始终位于 `index.html`，旧版本归档在 `archive/` 目录。版本里程碑以 Git Tag 标记。
 
-**1.5.1 · 可视化与播放列表** 为圆环加入延迟轮廓和鼓点粒子，优化电平带渐变与分段进度线，减少重复绘制。打开播放列表时自动定位当前曲目，悬停可滚动查看完整歌名。
+**1.6.0 · 全屏运镜** 加入鼠标视差、闲时随机运镜和全屏展开过渡。优化背景绘制，移除圆环的大范围光晕，并修复长歌词在全屏下逐行偏移的问题。
+
+**[1.5.1 · 可视化与播放列表](archive/chroma-audio-player-release-1.5.1.html)** 为圆环加入延迟轮廓和鼓点粒子，优化电平带渐变与分段进度线，减少重复绘制。打开播放列表时自动定位当前曲目，悬停可滚动查看完整歌名。
 
 **[1.5.0 · 曲库与外观](archive/chroma-audio-player-release-1.5.0.html)** 支持导入文件夹并配对同目录下的同名 LRC，保存歌单编辑结果，复用歌曲标签和频谱分析结果。设置中可以预览可视化效果，也可以自行选择照片提取色。
 

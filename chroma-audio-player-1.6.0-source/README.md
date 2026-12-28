@@ -1,4 +1,4 @@
-# Chroma Audio Player 1.5.1 — Visualizer & Playlist
+# Chroma Audio Player 1.6.0 — Fullscreen Motion
 
 Chroma Audio is a customizable music player with synchronized lyrics, an
 equalizer and two visualizer modes. The release combines the template,
@@ -6,6 +6,10 @@ styles and scripts into one HTML file.
 
 ## Features
 
+- **Fullscreen motion** — the ring and lyrics tilt independently on wide
+  screens. The ribbon shares a plane with the lyrics. During playback a
+  smooth, randomized camera path takes over after five seconds of inactivity.
+  Both parallax and idle motion are configurable in Appearance.
 - **Lyrics overlay** — LRC files are matched by file name when dropped together
   with the audio, can be dropped individually, or picked from the appearance
   drawer. Three lines are visible at a time, the current one highlighted, and
@@ -54,6 +58,7 @@ styles and scripts into one HTML file.
 - `scripts/appearance.js` — background, crop, palette, and startup restoration
 - `scripts/lyrics.js` — LRC parsing, binding, rendering, and verification
 - `scripts/ring-shift.js` — ring offset while lyrics are visible
+- `scripts/fullscreen-motion.js` — fullscreen perspective, pointer control and idle camera motion
 - `scripts/drawer-scroll.js` — custom scrollbar for the appearance drawer
 - `scripts/tab-title.js` — document title and media session metadata
 - `build.mjs` — combines the source files into one distributable HTML
@@ -75,7 +80,7 @@ release, run:
 node build.mjs
 ```
 
-The output is written to `chroma-audio-player-release-1.5.1.bundled.html`. The
+The output is written to `chroma-audio-player-release-1.6.0.bundled.html`. The
 version string in the footer comes from `const version` at the top of
 `build.mjs`. Copy the bundle to `../index.html` to update the main entry.
 

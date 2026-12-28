@@ -55,7 +55,8 @@
         background-size: auto, cover;
         background-position: center;
       }
-      .visual.has-bg:fullscreen {
+      .visual.has-bg:fullscreen:not(.motion),
+      .visual.has-bg:fullscreen.motion #motionBackdrop {
         background-image:
           linear-gradient(
             rgba(0, 0, 0, var(--veil)),
@@ -69,6 +70,39 @@
           ),
           var(--visual-bg, none);
         background-size: auto, auto, cover;
+        background-position: center;
+      }
+      #motionBackdrop { display: none; }
+      #motionSpace, #motionPlane, #lyricPlane { display: contents; }
+      .visual:fullscreen.motion #motionBackdrop,
+      .visual:fullscreen.motion #motionSpace,
+      .visual:fullscreen.motion #motionPlane,
+      .visual:fullscreen.motion #lyricPlane {
+        display: block;
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .visual:fullscreen.motion #motionBackdrop {
+        inset: -4%;
+        transform: scale(calc(1 / 1.08));
+      }
+      /* Keep the photo, veil and gradients together as the camera pans. */
+      .visual.has-bg:fullscreen.motion #motionBackdrop {
+        will-change: transform;
+        contain: paint;
+      }
+      .visual:fullscreen.motion #motionSpace {
+        perspective: max(1050px, 138vmax);
+        z-index: 0;
+      }
+      .visual:fullscreen.motion.ring-mode #motionPlane {
+        transform-style: preserve-3d;
+      }
+      /* Extra room for the leading edge of the ribbon's progress line. */
+      .visual:fullscreen.motion.ribbon-motion canvas {
+        width: 112%;
+        margin-left: -12%;
       }
       .visual:fullscreen canvas {
         width: 100%;

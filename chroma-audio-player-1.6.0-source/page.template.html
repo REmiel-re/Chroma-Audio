@@ -44,7 +44,17 @@
       <main>
         <section class="player" id="player">
           <div class="visual">
-            <canvas id="canvas"></canvas>
+            <div id="motionBackdrop"></div>
+            <div id="motionSpace">
+              <div id="motionPlane">
+                <canvas id="canvas"></canvas>
+                <div id="lyricPlane">
+                  <div class="lyrics-layer off" id="lyricsLayer" aria-live="polite">
+                    <div class="lyrics-track" id="lyricsTrack"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="visual-empty" id="empty">
               <strong>还没有音频</strong
               ><span
@@ -52,9 +62,6 @@
               >
             </div>
             <div class="drop-note">松开即可载入音频</div>
-            <div class="lyrics-layer off" id="lyricsLayer" aria-live="polite">
-              <div class="lyrics-track" id="lyricsTrack"></div>
-            </div>
             <button
               class="fullscreen-btn"
               id="fullscreenBtn"
@@ -442,6 +449,19 @@
             <span class="visual-mode-label">电平带</span>
           </button>
         </div>
+        <div class="setting-row">
+          <label for="parallaxToggle" id="parallaxLabel">全屏视差</label>
+          <button class="visual-switch" id="parallaxToggle" type="button" role="switch" aria-checked="false" aria-labelledby="parallaxLabel">
+            <i aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="setting-row idle-motion-row">
+          <label for="idleMotionToggle" id="idleMotionLabel">闲时运镜</label>
+          <button class="visual-switch" id="idleMotionToggle" type="button" role="switch" aria-checked="false" aria-labelledby="idleMotionLabel" aria-describedby="idleMotionHint">
+            <i aria-hidden="true"></i>
+          </button>
+        </div>
+        <p id="idleMotionHint">全屏播放时，鼠标静止 5 秒后自动运镜，移动鼠标即可接管。</p>
         <div class="setting-row lyrics-toggle-row">
           <label for="lyricsToggle" id="lyricsToggleLabel">显示歌词</label>
           <button class="visual-switch on" id="lyricsToggle" type="button" role="switch" aria-checked="true" aria-labelledby="lyricsToggleLabel">
@@ -569,6 +589,7 @@
     <script src="scripts/appearance.js"></script>
     <script src="scripts/lyrics.js"></script>
     <script src="scripts/ring-shift.js"></script>
+    <script src="scripts/fullscreen-motion.js"></script>
     <script src="scripts/drawer-scroll.js"></script>
     <script src="scripts/tab-title.js"></script>
   </body>

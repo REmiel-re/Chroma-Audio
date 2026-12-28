@@ -32,6 +32,8 @@
         preampDb = Number.isFinite(savedState.preamp) ? savedState.preamp : -3,
         lang = savedState.lang === "en" ? "en" : "zh",
         visualEnabled = savedState.visualEnabled !== false,
+        parallaxEnabled = savedState.parallaxEnabled ?? !matchMedia("(prefers-reduced-motion: reduce)").matches,
+        idleMotionEnabled = savedState.idleMotionEnabled !== false,
         visualMode = savedState.visualMode === "ribbon" ? "ribbon" : "ring";
       function saveState() {
         if (restoring) return;
@@ -60,6 +62,8 @@
               preamp: preampDb,
               lang,
               visualEnabled,
+              parallaxEnabled,
+              idleMotionEnabled,
               visualMode,
             }),
           );
@@ -103,7 +107,6 @@
         waveformFade = 0,
         waveformStarted = false,
         initialRevealDone = false,
-        centerGlow = 0.12,
         progressWipe = 1,
         progressWipeFrom = 0,
         progressWipeStart = 0,
@@ -238,6 +241,9 @@
           visualSettingDesc: "折叠后停止实时画布渲染，播放与切歌不受影响。",
           visualToggleLabel: "显示可视化区域",
           visualModeLabel: "可视化样式",
+          parallaxLabel: "全屏视差",
+          idleMotionLabel: "闲时运镜",
+          idleMotionHint: "全屏播放时，鼠标静止 5 秒后自动运镜，移动鼠标即可接管。",
           ringMode: "环形",
           ribbonMode: "电平带",
         },
@@ -341,6 +347,9 @@
           visualSettingDesc: "Collapsing stops live canvas rendering without affecting playback or track changes.",
           visualToggleLabel: "Show visualizer",
           visualModeLabel: "Visualization style",
+          parallaxLabel: "Fullscreen parallax",
+          idleMotionLabel: "Idle camera motion",
+          idleMotionHint: "During fullscreen playback, the camera drifts after 5 seconds of inactivity. Move the pointer to take control.",
           ringMode: "Ring",
           ribbonMode: "Level ribbon",
         },
@@ -448,6 +457,9 @@
         setText("#visualSettingTitle", "visualSettingTitle");
         setText("#visualSettingDesc", "visualSettingDesc");
         setText("#visualToggleLabel", "visualToggleLabel");
+        setText("#parallaxLabel", "parallaxLabel");
+        setText("#idleMotionLabel", "idleMotionLabel");
+        setText("#idleMotionHint", "idleMotionHint");
         setAttr(".visual-mode-picker", "aria-label", "visualModeLabel");
         setText("#modeRing .visual-mode-label", "ringMode");
         setText("#modeRibbon .visual-mode-label", "ribbonMode");

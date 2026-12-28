@@ -74,6 +74,10 @@
       .setting-row label {
         flex: 1;
       }
+      .idle-motion-row { margin-top: 12px; }
+      .idle-motion-row.disabled { opacity: .46; }
+      .section #idleMotionHint { margin: 6px 0 0; font-size: 12px; }
+      .idle-motion-row.disabled + #idleMotionHint { display: none; }
       .setting-row input {
         width: 150px;
         accent-color: var(--accent);

@@ -244,6 +244,7 @@
           if (!d) return;
           d.trackEl.textContent = "";
           rows = [];
+          activeRow = null;
           const spacer = () => {
             const el = document.createElement("div");
             el.className = "lyrics-row spacer";
@@ -253,7 +254,9 @@
           for (const e of state.entries) {
             const el = document.createElement("div");
             el.className = "lyrics-row";
-            el.textContent = asOneLine(e);
+            const text = document.createElement("span");
+            text.textContent = asOneLine(e);
+            el.appendChild(text);
             d.trackEl.appendChild(el);
             rows.push(el);
           }
@@ -263,20 +266,9 @@
           refitAll();
         }
 
-        function rowHeight() {
-          return rows.length ? rows[0].offsetHeight || 0 : 0;
-        }
-
-        // 右对齐 + nowrap 的文字只会向左边溢出，scrollWidth 抓不到，
-        // 用 Range 量文字本身的实际渲染宽度。
+        // 量未投影的文字宽度，避免全屏运镜角度影响字号。
         function textWidth(el) {
-          try {
-            const r = document.createRange();
-            r.selectNodeContents(el);
-            return r.getBoundingClientRect().width;
-          } catch (e) {
-            return el.scrollWidth;
-          }
+          return el.firstElementChild.offsetWidth;
         }
 
         // 当前行万一比可用宽度还长（窄窗口 / 超长句），按需缩到放得下，
@@ -308,7 +300,7 @@
               else hi = mid;
             }
           }
-          el.style.fontSize = Math.round(best * 2) / 2 + "px";
+          el.style.fontSize = Math.floor(best * 2) / 2 + "px";
           void el.offsetWidth;
           el.style.transition = prev;
         }
@@ -323,23 +315,23 @@
 
         function setActive(i) {
           const prev = activeRow;
-          for (const el of rows) {
-            el.classList.remove("on");
-            el.style.fontSize = "";
-          }
           activeRow = rows[i] || null;
+          // 保留其他长句已适配的字号，换行时只更新前后两句。
+          if (prev && prev !== activeRow) {
+            prev.classList.remove("on");
+            fitRow(prev);
+          }
           if (!activeRow) return;
           activeRow.classList.add("on");
-          // 上一句退回基础字号后可能又超宽，重新量一次
-          if (prev && prev !== activeRow) fitRow(prev);
           fitRow(activeRow);
         }
 
         function moveTo(i) {
           const d = ensureDom();
           if (!d) return;
-          if (i < 0) { d.trackEl.style.transform = "translateY(0px)"; return; }
-          d.trackEl.style.transform = `translateY(${-i * rowHeight()}px)`;
+          // 全屏行高可能是小数。直接量两行之间的布局距离，避免逐行累积取整误差。
+          const shift = rows[i] ? rows[0].offsetTop - rows[i].offsetTop : 0;
+          d.trackEl.style.transform = `translateY(${shift}px)`;
         }
 
         // 行高会随窗口尺寸/全屏变化（--lyr-row 34 → 46），

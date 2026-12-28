@@ -206,15 +206,20 @@
         spectrumRAF = 0;
       }
       function startSpectrumLoop() {
-        if (spectrumRAF || !spectrumVisible || document.hidden) return;
+        if (spectrumRAF || !spectrumVisible || document.hidden || document.fullscreenElement) return;
         const loop = (now) => {
           spectrumRAF = 0;
-          if (!spectrumVisible || document.hidden) return;
+          if (!spectrumVisible || document.hidden || document.fullscreenElement) return;
           drawSpectrum(now);
           spectrumRAF = requestAnimationFrame(loop);
         };
         spectrumRAF = requestAnimationFrame(loop);
       }
+      // The EQ card can still intersect the page behind the fullscreen player.
+      document.addEventListener("fullscreenchange", () => {
+        if (document.fullscreenElement) stopSpectrumLoop();
+        else startSpectrumLoop();
+      });
       new IntersectionObserver((entries) => {
         spectrumVisible = entries[0].isIntersecting;
         if (spectrumVisible) startSpectrumLoop();
@@ -366,23 +371,28 @@
       function resize(force = false) {
         if (!force && !resizeDirty) return;
         resizeDirty = false;
-        const r = canvas.getBoundingClientRect(),
-          px = r.width * r.height,
+        // Measure the untransformed viewport. The ribbon extends left for parallax.
+        const space = $("#motionSpace"), moving = space.clientWidth > 0;
+        const { width, height } = (moving ? space : canvas).getBoundingClientRect(),
+          px = width * height,
           cap = document.fullscreenElement ? (px > 2600000 ? 1.1 : 1.35) : 2,
           d = Math.min(devicePixelRatio || 1, cap),
-          cw = Math.round(r.width * d),
-          ch = Math.round(r.height * d);
-        viewW = r.width;
-        viewH = r.height;
+          pad = moving ? Math.max(0, canvas.clientWidth - space.clientWidth) : 0,
+          cw = Math.round((width + pad) * d),
+          ch = Math.round(height * d);
+        viewW = width;
+        viewH = height;
+        ribbonPad = pad;
         if (canvas.width !== cw || canvas.height !== ch) {
           canvas.width = cw;
           canvas.height = ch;
-          ctx.setTransform(d, 0, 0, d, 0, 0);
         }
+        ctx.setTransform(d, 0, 0, d, pad * d, 0);
       }
       let resizeDirty = true,
         viewW = 0,
         viewH = 0,
+        ribbonPad = 0,
         binCacheKey = "",
         binCache = null,
         sampleRaw = new Float32Array(256);
@@ -418,7 +428,6 @@
         ribbonSlow.fill(0);
         bassAverage = bassPrevious = 0;
         lastBeat = -Infinity;
-        centerGlow = 0.12;
       }
       function prepareRing(n) {
         if (ringPoints === n) return;
@@ -646,10 +655,13 @@
         if (ribbonEraseActive && !audio.ended) ribbonEraseActive = false;
         if (ribbonEraseActive) {
           const t = Math.min(1, (performance.now() - ribbonEraseStart) / 900);
-          const erased = ribbonEraseFrom * (1 - Math.pow(1 - t, 3));
-          progressX = w * erased;
-          progressWidth = w * Math.max(0, ribbonEraseFrom - erased);
+          const extent = w * ribbonEraseFrom + ribbonPad;
+          progressWidth = extent * Math.pow(1 - t, 3);
+          progressX = w * ribbonEraseFrom - progressWidth;
           if (t >= 1) { ribbonEraseActive = false; visualProgress = 0; }
+        } else if (progressWidth > .02) {
+          progressX -= ribbonPad;
+          progressWidth += ribbonPad;
         }
         if (progressWidth > .02) {
           // 仅光柱下方分段。两端直线和中间各段共用同一播放、擦除区间。
@@ -661,7 +673,7 @@
             if (to > from)
               segments.rect(x + (slot - width) / 2 + from * width, mid - 1.5, (to - from) * width, 3);
           }
-          addPiece(0, waveX, waveX);
+          addPiece(-ribbonPad, waveX + ribbonPad, waveX + ribbonPad);
           for (let i = 0; i < count && waveX + i * cell < end; i++)
             addPiece(waveX + i * cell, cell, barW);
           addPiece(waveX + waveW, waveX, waveX);
@@ -690,26 +702,11 @@
               .getPropertyValue("--accent-rgb")
               .trim(),
             base = Math.min(w, h) * 0.205;
-          ctx.clearRect(0, 0, w, h);
+          if (document.fullscreenElement) fullscreenMotion.frame(dt, now, w, h);
+          ctx.clearRect(-ribbonPad, 0, w + ribbonPad, h);
           visualFade += ((audio.src ? 1 : 0) - visualFade) * blend(.025, frames);
           ctx.save();
           ctx.globalAlpha = Math.min(1, visualFade);
-          if (document.querySelector(".visual").classList.contains("has-bg")) {
-            let haze = ctx.createRadialGradient(
-              cx,
-              cy,
-              base * 0.25,
-              cx,
-              cy,
-              base * 2.4,
-            );
-            haze.addColorStop(0, `rgba(${accent},${0.075 * centerGlow})`);
-            haze.addColorStop(0.45, `rgba(${accent},${0.028 * centerGlow})`);
-            haze.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = haze;
-            ctx.fillRect(0, 0, w, h);
-          }
-          let energy = 0;
           if (visualMode === "ribbon") drawRibbon(w, h, accent, frames);
           else if (analyser) {
             waveformFade += ((waveformStarted ? 1 : 0) - waveformFade) * blend(.035, frames);
@@ -752,12 +749,7 @@
               ringEcho[i] += (smoothRing[i] - ringEcho[i]) * lag;
               ringTail[i] += (ringEcho[i] - ringTail[i]) * tail;
               ringWake[i] += (ringTail[i] - ringWake[i]) * wake;
-              if (i < n * .28) energy += smoothRing[i] / (n * .28);
             }
-            let glowTarget = Math.min(1, Math.max(0.12, energy * 1.7));
-            centerGlow +=
-              (glowTarget - centerGlow) *
-              blend(glowTarget > centerGlow ? .2 : .065, frames);
             spawnParticles(cx, cy, base, Math.min(w, h), now, dt);
             ctx.save();
             ctx.translate(cx, cy);
