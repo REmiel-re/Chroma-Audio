@@ -5264,8 +5264,8 @@
         ctx.restore();
       }
       function strokeRing(accent, base, scale, n) {
-        // 三道外圈延迟线共用一次描边，内圈的两道残影共用径向渐变。
-        const main = new Path2D(), trails = new Path2D(), inner = new Path2D();
+        // 外圈延迟越短越亮，不额外加模糊。内圈的两道残影共用径向渐变。
+        const main = new Path2D(), near = new Path2D(), inner = new Path2D();
         const innerEcho = new Path2D(), innerWake = new Path2D();
         const tail = new Path2D(), wake = new Path2D();
         let echoEnergy = 0;
@@ -5285,23 +5285,25 @@
           innerWake.lineTo(x * deepest, y * deepest);
           innerEcho.lineTo(x * deep, y * deep);
           main.lineTo(x * r, y * r);
-          trails.lineTo(x * echo, y * echo);
+          near.lineTo(x * echo, y * echo);
           inner.lineTo(x * inside, y * inside);
         }
         main.closePath();
         inner.closePath();
-        trails.closePath();
+        near.closePath();
         tail.closePath();
         wake.closePath();
         const band = new Path2D(main);
         band.addPath(wake);
         ctx.fillStyle = `rgba(${accent},.025)`;
         ctx.fill(band, "evenodd");
-        trails.addPath(tail);
-        trails.addPath(wake);
         ctx.lineWidth = .9;
         ctx.strokeStyle = `rgba(${accent},.28)`;
-        ctx.stroke(trails);
+        ctx.stroke(wake);
+        ctx.strokeStyle = `rgba(${accent},.38)`;
+        ctx.stroke(tail);
+        ctx.strokeStyle = `rgba(${accent},.50)`;
+        ctx.stroke(near);
         ctx.strokeStyle = "rgba(255,255,255,.18)";
         ctx.stroke(inner);
         const visibility = Math.min(1, echoEnergy / n * 10);
@@ -6557,7 +6559,7 @@
 
         // 每次切歌 / 绑定 / 删除都递增：异步读完文件时拿它比对，
         // 过期结果直接丢弃，避免快速切歌时把上一首的歌词贴到新歌上。
-        let loadSeq = 0;
+        let loadSeq = 0, pendingAutoSeq = null;
 
         let dom = null;
         let rows = [];
@@ -6941,7 +6943,8 @@
             else if (savedAs === "fail") msg += ` · ${L("full")}`;
             toast(msg);
           }
-          if (state.entries.length && !state.enabled) setEnabled(true);
+          // 自动读取不能覆盖用户刚关闭的歌词开关。
+          if (source === "manual" && state.entries.length && !state.enabled) setEnabled(true);
           // 换绑后直接落到当前句，不要从第一句滚过去
           if (state.entries.length) syncNow();
           return true;
@@ -7033,6 +7036,7 @@
         // 读文件失败 / 解析失败的提示都在这里统一出，避免“先成功后失败”。
         // owner/seq 用来判陈旧：读完文件时如果已经切歌、或曲目已被删，直接丢弃结果。
         async function loadFile(file, source, key, owner, seq) {
+          if (source === "folder" || source === "sidecar") pendingAutoSeq = seq;
           try {
             const buffer = await file.arrayBuffer();
             if (seq != null && seq !== loadSeq) return false;
@@ -7042,6 +7046,8 @@
           } catch (e) {
             if (seq == null || seq === loadSeq) toast(L("readFail"));
             return false;
+          } finally {
+            if (pendingAutoSeq === seq) pendingAutoSeq = null;
           }
         }
 
@@ -7322,6 +7328,7 @@
           removeForCurrent,
           dropTrack,
           migrateLegacy,
+          get loadingTrackLyrics() { return pendingAutoSeq === loadSeq; },
           get entries() { return state.entries; },
         };
       })();
@@ -7342,6 +7349,7 @@
         const forced = parseFloat((location.search.match(/rx=([0-9.]+)/) || [])[1]);
         let lastX = null;
         let lastRing = null;
+        let hasLyrics = false;
         let cur = null; // 缓动中的横向比例
         let lastTs = 0;
         let shownX = "";
@@ -7351,11 +7359,13 @@
         // 比例本身做一次约 150ms 的缓动，开关歌词时环是平移过去而不是瞬移。
         window.__ringCx = function () {
           const on = layer && !layer.classList.contains("off");
-          const has = window.Lyrics && window.Lyrics.entries && window.Lyrics.entries.length > 0;
+          // 自动匹配的 LRC 尚在读取时只沿用布局，上一首的歌词已清空。
+          if (!window.Lyrics?.loadingTrackLyrics)
+            hasLyrics = !!window.Lyrics?.entries.length;
           const ring = !!(ringBtn && ringBtn.classList.contains("on"));
           const wide = window.innerWidth > 900;
 
-          const moved = on && has && ring && wide;
+          const moved = on && hasLyrics && ring && wide;
           const target = moved ? (isFinite(forced) ? forced : 1 / 3) : 0.5;
 
           // 切换渲染模式（环形 ↔ 电平带）时直接落位，不播缓动：

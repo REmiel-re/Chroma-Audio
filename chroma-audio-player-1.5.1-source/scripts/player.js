@@ -484,8 +484,8 @@
         ctx.restore();
       }
       function strokeRing(accent, base, scale, n) {
-        // 三道外圈延迟线共用一次描边，内圈的两道残影共用径向渐变。
-        const main = new Path2D(), trails = new Path2D(), inner = new Path2D();
+        // 外圈延迟越短越亮，不额外加模糊。内圈的两道残影共用径向渐变。
+        const main = new Path2D(), near = new Path2D(), inner = new Path2D();
         const innerEcho = new Path2D(), innerWake = new Path2D();
         const tail = new Path2D(), wake = new Path2D();
         let echoEnergy = 0;
@@ -505,23 +505,25 @@
           innerWake.lineTo(x * deepest, y * deepest);
           innerEcho.lineTo(x * deep, y * deep);
           main.lineTo(x * r, y * r);
-          trails.lineTo(x * echo, y * echo);
+          near.lineTo(x * echo, y * echo);
           inner.lineTo(x * inside, y * inside);
         }
         main.closePath();
         inner.closePath();
-        trails.closePath();
+        near.closePath();
         tail.closePath();
         wake.closePath();
         const band = new Path2D(main);
         band.addPath(wake);
         ctx.fillStyle = `rgba(${accent},.025)`;
         ctx.fill(band, "evenodd");
-        trails.addPath(tail);
-        trails.addPath(wake);
         ctx.lineWidth = .9;
         ctx.strokeStyle = `rgba(${accent},.28)`;
-        ctx.stroke(trails);
+        ctx.stroke(wake);
+        ctx.strokeStyle = `rgba(${accent},.38)`;
+        ctx.stroke(tail);
+        ctx.strokeStyle = `rgba(${accent},.50)`;
+        ctx.stroke(near);
         ctx.strokeStyle = "rgba(255,255,255,.18)";
         ctx.stroke(inner);
         const visibility = Math.min(1, echoEnergy / n * 10);

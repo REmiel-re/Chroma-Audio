@@ -268,6 +268,97 @@ async function testVisualizer(browser, url) {
   console.log("PASS  idle canvas, ribbon layout, silence, end wipe and beat particles");
 }
 
+async function testLyricsHandoff(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForFunction(() => !restoring);
+  await page.evaluate(() => {
+    // 暂缓第二首的歌词读取，逐帧记录圆心，覆盖首次读取和再次播放。
+    const read = File.prototype.arrayBuffer;
+    window.reads = 0;
+    File.prototype.arrayBuffer = async function () {
+      if (this.name === "B.lrc") {
+        window.reads++;
+        await new Promise(resolve => { window.finishRead = resolve; });
+      }
+      return read.call(this);
+    };
+    const center = window.__ringCx;
+    window.positions = [];
+    window.__ringCx = () => {
+      const x = center();
+      if (currentTrack === 1) window.positions.push(x);
+      return x;
+    };
+  });
+  const song = (name) => ({name: name + ".wav", mimeType: "audio/wav", buffer: silentWav(352844)});
+  const lyric = (name) => ({name: name + ".lrc", mimeType: "text/plain", buffer: Buffer.from("[00:00.00]" + name)});
+  await page.setInputFiles("#audioInput", [song("A"), lyric("A"), song("B"), lyric("B")]);
+  await page.waitForFunction(() => Lyrics.entries[0]?.text === "A" && !$("#play").disabled &&
+    document.documentElement.style.getPropertyValue("--ring-x") === "33.33%");
+  await page.click("#play");
+  await page.waitForFunction(() => window.finishRead && window.positions.length > 5);
+  const during = await page.evaluate(() => {
+    const text = $("#lyricsTrack").textContent;
+    window.finishRead();
+    return text;
+  });
+  assert.equal(during, "");
+  await page.waitForFunction(() => Lyrics.entries[0]?.text === "B" && !gapSwitching && !audio.paused);
+  await page.evaluate(() => selectTrack(0,true));
+  await page.waitForFunction(() => currentTrack === 1 && Lyrics.entries[0]?.text === "B" && !gapSwitching);
+  const result = await page.evaluate(() => ({reads:window.reads, max:Math.max(...window.positions)}));
+  assert.equal(result.reads, 1);
+  assert.ok(result.max < .334, "Ring moved toward center: " + result.max);
+  const layout = await page.evaluate(async () => {
+    audio.pause();
+    // 文件夹读取失败、无时间轴及快速切歌都应结束等待，且不显示旧歌词。
+    const folder = (id, lrcFile) => ({
+      id, origin: "folder", file: new File([], id + ".wav"), lrcFile,
+    });
+    const left = () => {
+      window.__ringCx();
+      return document.querySelector(".visual").classList.contains("ring-left");
+    };
+    let release;
+    const delayed = folder("slow", {arrayBuffer: () => new Promise(r => { release = r; })});
+    Lyrics.onTrackChange(delayed);
+    const held = left() && !Lyrics.entries.length;
+    Lyrics.onTrackChange(folder("missing", null));
+    const centered = !left();
+    release(new TextEncoder().encode("[00:00.00]slow").buffer);
+    await Promise.resolve();
+    const ignored = !Lyrics.entries.length && !Lyrics.loadingTrackLyrics;
+    Lyrics.onTrackChange(tracks[1]);
+    left();
+    Lyrics.onTrackChange(folder("invalid", new File(["no timestamps"], "invalid.lrc")));
+      const deadline = performance.now() + 3000;
+      while (Lyrics.loadingTrackLyrics) {
+        if (performance.now() > deadline) throw new Error("Lyrics read did not settle");
+        await new Promise(requestAnimationFrame);
+      }
+    const invalid = !left();
+    Lyrics.onTrackChange(tracks[1]);
+    left();
+    Lyrics.onTrackChange(folder("failed", {arrayBuffer: () => Promise.reject(new Error("read failed"))}));
+    await Promise.resolve();
+    const failed = !left();
+    Lyrics.onTrackChange(delayed);
+    Lyrics.setEnabled(false);
+    release(new TextEncoder().encode("[00:00.00]slow").buffer);
+    await Promise.resolve();
+    const hidden = !left() && Lyrics.entries[0]?.text === "slow";
+    return { held, centered, ignored, invalid, failed, hidden };
+  });
+  assert.deepEqual(layout, { held:true, centered:true, ignored:true, invalid:true, failed:true, hidden:true });
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log("PASS  ring position across first and cached lyric handoffs",result);
+}
+
 async function run() {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge" });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chroma-playlist-"));
@@ -410,6 +501,7 @@ async function run() {
     await testAnalysis(browser, page.url());
     await testPlaylistView(browser, page.url());
     await testVisualizer(browser, page.url());
+    await testLyricsHandoff(browser, page.url());
   } finally {
     await browser.close();
     if (path.dirname(dir) === path.resolve(os.tmpdir()) && path.basename(dir).startsWith("chroma-playlist-")) {

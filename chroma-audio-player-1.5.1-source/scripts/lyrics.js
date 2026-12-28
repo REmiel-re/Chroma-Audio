@@ -30,7 +30,7 @@
 
         // 每次切歌 / 绑定 / 删除都递增：异步读完文件时拿它比对，
         // 过期结果直接丢弃，避免快速切歌时把上一首的歌词贴到新歌上。
-        let loadSeq = 0;
+        let loadSeq = 0, pendingAutoSeq = null;
 
         let dom = null;
         let rows = [];
@@ -414,7 +414,8 @@
             else if (savedAs === "fail") msg += ` · ${L("full")}`;
             toast(msg);
           }
-          if (state.entries.length && !state.enabled) setEnabled(true);
+          // 自动读取不能覆盖用户刚关闭的歌词开关。
+          if (source === "manual" && state.entries.length && !state.enabled) setEnabled(true);
           // 换绑后直接落到当前句，不要从第一句滚过去
           if (state.entries.length) syncNow();
           return true;
@@ -506,6 +507,7 @@
         // 读文件失败 / 解析失败的提示都在这里统一出，避免“先成功后失败”。
         // owner/seq 用来判陈旧：读完文件时如果已经切歌、或曲目已被删，直接丢弃结果。
         async function loadFile(file, source, key, owner, seq) {
+          if (source === "folder" || source === "sidecar") pendingAutoSeq = seq;
           try {
             const buffer = await file.arrayBuffer();
             if (seq != null && seq !== loadSeq) return false;
@@ -515,6 +517,8 @@
           } catch (e) {
             if (seq == null || seq === loadSeq) toast(L("readFail"));
             return false;
+          } finally {
+            if (pendingAutoSeq === seq) pendingAutoSeq = null;
           }
         }
 
@@ -795,6 +799,7 @@
           removeForCurrent,
           dropTrack,
           migrateLegacy,
+          get loadingTrackLyrics() { return pendingAutoSeq === loadSeq; },
           get entries() { return state.entries; },
         };
       })();

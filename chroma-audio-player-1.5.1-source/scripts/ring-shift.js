@@ -13,6 +13,7 @@
         const forced = parseFloat((location.search.match(/rx=([0-9.]+)/) || [])[1]);
         let lastX = null;
         let lastRing = null;
+        let hasLyrics = false;
         let cur = null; // 缓动中的横向比例
         let lastTs = 0;
         let shownX = "";
@@ -22,11 +23,13 @@
         // 比例本身做一次约 150ms 的缓动，开关歌词时环是平移过去而不是瞬移。
         window.__ringCx = function () {
           const on = layer && !layer.classList.contains("off");
-          const has = window.Lyrics && window.Lyrics.entries && window.Lyrics.entries.length > 0;
+          // 自动匹配的 LRC 尚在读取时只沿用布局，上一首的歌词已清空。
+          if (!window.Lyrics?.loadingTrackLyrics)
+            hasLyrics = !!window.Lyrics?.entries.length;
           const ring = !!(ringBtn && ringBtn.classList.contains("on"));
           const wide = window.innerWidth > 900;
 
-          const moved = on && has && ring && wide;
+          const moved = on && hasLyrics && ring && wide;
           const target = moved ? (isFinite(forced) ? forced : 1 / 3) : 0.5;
 
           // 切换渲染模式（环形 ↔ 电平带）时直接落位，不播缓动：
