@@ -1,0 +1,198 @@
+#loop .icon { width: 20px; height: 20px; }
+
+/* Keep playback modes accessible at phone widths, including outside fullscreen. */
+@media (max-width: 680px) {
+  .player .controls {
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+  }
+  .player .controls .transport { grid-column: 1 / -1; justify-self: center; }
+  .player .controls :is(.control-left,.control-right) {
+    display: flex; grid-row: 2; gap: 6px; min-width: 0;
+  }
+  .control-left .icon-btn { display: inline-flex; }
+  .controls :is(.control-left,.control-right) .icon-btn { flex: none; }
+  .controls .volume { display: block; max-width: 100px; width: 100%; }
+}
+@media (max-width: 380px) {
+  .controls :is(.control-left,.control-right) { --control: 34px; }
+}
+
+/* Leave a continuous pointer path from the bottom edge to the controls. */
+#fsDock { display: none; }
+.visual:fullscreen #fsDock {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  inset: auto 0 0;
+  margin-inline: auto;
+  padding: 8px 0 max(26px, env(safe-area-inset-bottom));
+  width: min(880px, calc(100vw - 56px));
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 180ms ease, transform 240ms var(--ease), visibility 0s 240ms;
+}
+/* Commit adaptive icon and text colors before the first visible frame. */
+#fsDock[inert] :is(button, .icon, #dockSong, #volume) {
+  transition: none !important;
+}
+.visual:fullscreen.dock-open #fsDock {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+#fsDock .controls { padding: 0; }
+#dockSong { display: none; }
+#fsDock .control-left { min-width: 0; }
+#fsDock .control-left button { flex: none; }
+#fsDock #dockSong:not([hidden]) {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin-left: 6px;
+  padding-left: 18px;
+  color: var(--ink);
+  border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  text-shadow: 0 1px 4px var(--ink-shadow);
+  transition: color 180ms ease;
+}
+#dockSong > * {
+  min-width: 0;
+  line-height: 1.3;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#dockTitle { font-size: 15px; font-weight: 620; }
+#dockArtist { font-size: 12px; opacity: .8; }
+#dockArtist:empty { display: none; }
+#fsDock #fullscreenBtn {
+  display: grid;
+  inset: auto;
+  width: var(--control);
+  height: var(--control);
+  flex: none;
+  margin-left: 6px;
+}
+/* Only ink and its small contrast shadow are visible at rest. */
+#fsDock {
+  --ink: #fff;
+  --ink-shadow: #0009;
+  --dock-accent: color-mix(in srgb, var(--ui) 82%, white);
+  --halo: color-mix(in srgb, var(--ui) 52%, white);
+}
+#fsDock [data-ink="dark"] {
+  --ink: #08090b;
+  --ink-shadow: #fffa;
+  --dock-accent: color-mix(in srgb, var(--accent) 42%, black);
+  --halo: color-mix(in srgb, var(--accent) 65%, black);
+}
+#fsDock :is(.icon-btn,#fullscreenBtn,.play) {
+  position: relative;
+  isolation: isolate;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: var(--ink);
+  transition: color 180ms ease, transform var(--press);
+}
+#fsDock button .icon {
+  width: 21px; height: 21px;
+  filter: drop-shadow(0 1px 2px var(--ink-shadow));
+}
+#fsDock #play .icon {
+  width: 36px; height: 36px;
+  fill: currentColor;
+}
+#fsDock :is(.icon-btn.on,#quickFx[aria-expanded="true"]) {
+  color: var(--dock-accent);
+}
+#fsDock .icon-btn.on::after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 2px var(--ink-shadow);
+}
+#fsDock button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side,
+    var(--halo),
+    color-mix(in srgb, var(--halo) 62%, transparent) 32%,
+    color-mix(in srgb, var(--halo) 18%, transparent) 60%,
+    color-mix(in srgb, var(--halo) 3%, transparent) 84%,
+    transparent);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+@media (hover: hover) {
+  /* Prepare the small, fixed-size gradients as the dock appears. Only their
+     opacity changes on pointer entry, never their size or raster scale. */
+  .dock-open #fsDock button::before { will-change: opacity; }
+  #fsDock button:enabled:hover::before {
+    opacity: .34;
+    transition-duration: 95ms;
+  }
+}
+#fsDock #volume {
+  width: clamp(68px, 10vw, 108px);
+  --rail: color-mix(in srgb, var(--ink) 42%, transparent);
+  --track: linear-gradient(to right, var(--dock-accent) 0 var(--fill), var(--rail) var(--fill) 100%);
+  filter: drop-shadow(0 1px 2px var(--ink-shadow));
+}
+#fsDock #volume::-webkit-slider-thumb { background: var(--dock-accent); border-color: transparent; }
+#fsDock #volume::-moz-range-thumb { background: var(--dock-accent); border-color: transparent; }
+
+/* Move only bottom-aligned lyrics, leaving the ring's side column alone. */
+.visual:fullscreen .lyrics-layer {
+  transition: opacity .32s ease, visibility .32s, translate .28s var(--ease);
+}
+.visual:fullscreen.dock-open .lyrics-layer { translate: 0 var(--lyric-lift, -68px); }
+@media (min-width: 901px) {
+  .visual:fullscreen.ring-mode { --lyric-lift: 0px; }
+}
+@media (max-width: 680px) {
+  .visual:fullscreen { --lyric-lift: -108px; }
+  .visual:fullscreen:has(#dockSong:not([hidden])) {
+    --song-space: 48px;
+    --lyric-lift: -156px;
+  }
+  #fsDock .controls { padding-top: var(--song-space, 0px); }
+  #fsDock #dockSong:not([hidden]) {
+    position: absolute;
+    inset: 8px 0 auto;
+    margin: 0;
+    padding: 0;
+    text-align: center;
+    border: none;
+  }
+  .visual:fullscreen #fsDock {
+    width: calc(100vw - 40px);
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  #fsDock #volume { width: 100%; }
+  #fsDock :is(#fullscreenBtn,#quickFx) {
+    position: absolute;
+    inset: calc(34px + var(--song-space, 0px)) auto auto;
+    translate: 0 -50%;
+    margin: 0;
+  }
+  #fsDock #quickFx { left: 0; }
+  #fsDock #fullscreenBtn { right: 0; }
+}
+@media (max-height: 480px) {
+  .visual:fullscreen #fsDock { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .visual:fullscreen #fsDock, .visual:fullscreen .lyrics-layer,
+  #fsDock button::before, #fsDock #play .icon, #fsDock #dockSong:not([hidden]) { transition: none; }
+}

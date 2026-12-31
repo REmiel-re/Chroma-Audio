@@ -1,0 +1,186 @@
+      .equalizer {
+        margin-top: 16px;
+        padding: 19px 21px 17px;
+        background: rgba(15, 16, 14, 0.38);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--radius);
+        backdrop-filter: blur(18px);
+        overflow: hidden;
+      }
+      .eq-head {
+        display: flex;
+        align-items: baseline;
+        margin-bottom: 19px;
+      }
+      .eq-head h3 {
+        font-size: 13px;
+        margin: 0;
+      }
+      .eq-head span {
+        margin-left: 9px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .eq-reset {
+        margin-left: 10px;
+      }
+      .eq-toggle {
+        margin-left: auto;
+        transition:
+          color 0.25s ease,
+          border-color 0.25s ease,
+          background 0.25s ease;
+      }
+      .eq-toggle.on {
+        color: var(--ui);
+        border-color: rgba(var(--ui-rgb), 0.42);
+        background: rgba(var(--ui-rgb), 0.09);
+      }
+      .equalizer :is(.eq-head, .preamp-row, .eq-bands) {
+        transition: opacity .3s ease, filter .3s ease;
+      }
+      .equalizer .eq-slider {
+        transition:
+          filter 0.28s ease,
+          background 0.25s ease;
+      }
+      .equalizer.off .eq-bands {
+        opacity: 0.42;
+      }
+      .equalizer.off .eq-slider {
+        filter: saturate(0.15);
+      }
+      .preamp-row {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: 13px;
+        margin: -4px 0 18px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .preamp-row b {
+        color: var(--text);
+        font-size: 12px;
+      }
+      .preamp-row output {
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+        min-width: 46px;
+        text-align: right;
+      }
+      .preamp-row input {
+        width: 100%;
+        accent-color: var(--ui);
+      }
+      .eq-bands {
+        height: 206px;
+        display: grid;
+        grid-template-columns: repeat(10, minmax(28px, 1fr));
+        gap: clamp(5px, 1.4vw, 18px);
+      }
+      .eq-band {
+        min-width: 0;
+        display: grid;
+        grid-template-rows: 16px 1fr 18px;
+        justify-items: center;
+        gap: 7px;
+        color: var(--muted);
+        font-size: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      .eq-band output {
+        color: var(--text);
+        opacity: 0.76;
+      }
+      .eq-slider {
+        width: 168px;
+        margin: 70px -72px;
+        transform: rotate(-90deg);
+      }
+      @media (max-width: 680px) {
+        .equalizer {
+          padding: 17px 12px;
+        }
+        .eq-bands {
+          height: 182px;
+          gap: 1px;
+        }
+        .eq-band {
+          font-size: 9px;
+        }
+        .eq-slider {
+          width: 144px;
+          margin: 58px -60px;
+        }
+      }
+
+      .spatial-panel {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+        padding-bottom: 17px;
+        margin-bottom: 17px;
+        border-bottom: 1px solid var(--line);
+      }
+      .spatial-copy { flex: 1 1 245px; }
+      .spatial-copy h3 {
+        display: flex; gap: 8px; align-items: center;
+        margin: 0; font-size: 14px;
+      }
+      .spatial-copy svg { color: var(--ui); }
+      #spatialHint {
+        display: grid; margin: 5px 0 0;
+        color: var(--muted); font-size: 12px; line-height: 1.5;
+      }
+      /* Reserve space for the longest localised hint, even on narrow screens. */
+      #spatialHint span { grid-area: 1 / 1; opacity: 0; transition: opacity 90ms ease-out; }
+      #spatialHint [aria-hidden="false"] { opacity: 1; transition-delay: 90ms; }
+      /* Restore saved settings before enabling transitions on the first paint. */
+      .equalizer:not(.motion-ready) :is(.eq-head, .preamp-row, .eq-bands, .eq-toggle,
+                                      .segment-marker, .segmented button, #spatialHint span) {
+        transition: none;
+      }
+      .segmented {
+        position: relative; isolation: isolate;
+        display: flex; padding: 3px;
+        border: 1px solid var(--line); border-radius: 22px;
+        background: rgba(0,0,0,.24);
+      }
+      .segment-marker {
+        position: absolute; pointer-events: none;
+        top: 3px; bottom: 3px; left: 0; width: 0;
+        border-radius: 18px; background: var(--accent);
+        transition: background-color .2s;
+      }
+      .segmented button {
+        position: relative; border: 0; border-radius: 18px;
+        padding: 0 15px; height: 34px; white-space: nowrap;
+        color: var(--muted); background: transparent;
+        font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+        transition: color var(--tint) ease;
+      }
+      .segmented button:hover { color: var(--text); }
+      .segmented button[aria-pressed="true"] { color: var(--accent-contrast); }
+      .spatial-active .eq-head, .spatial-active .preamp-row {
+        opacity: .68;
+        filter: grayscale(1);
+      }
+      /* The disabled row already dims the controls. Avoid a second fade. */
+      .spatial-active .eq-head button:disabled { opacity: 1; }
+      .eq-toggle.on { transition: filter .3s ease, color .25s, border-color .25s, background .25s; }
+      .spatial-active .eq-toggle.on:disabled { filter: brightness(1.55); }
+      @media (prefers-reduced-motion: reduce) {
+        .equalizer :is(.eq-head, .preamp-row, .eq-bands, .eq-slider, .eq-toggle,
+                       .segment-marker, .segmented button, #spatialHint span) {
+          transition: none;
+        }
+      }
+      .spatial-active .eq-bands { opacity: .54; filter: grayscale(1); }
+      .spatial-active :disabled { cursor: not-allowed; }
+      @media (max-width: 680px) {
+        .spatial-switch { width: 100%; }
+        .spatial-switch button { flex: auto; padding: 0 4px; }
+        .eq-head span { display: none; }
+      }

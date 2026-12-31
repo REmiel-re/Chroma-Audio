@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C1 电平带对比 · Chroma Audio</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--rgb:127,216,250;--accent:rgb(var(--rgb));--muted:#969ba6;--edge:#ffffff18}
+body{margin:0;background:#08090c;color:#f1f3f7;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+button,input,label{font:inherit;cursor:pointer;color:inherit}
+button,.file,.pick{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:none;border:none;padding:0;transition:background .2s,color .2s}
+button:hover,.file:hover,.pick:hover{background:#ffffff10;color:white}
+button:focus-visible,input:focus-visible,.pick:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+main{margin:auto;max-width:1660px;display:grid;grid-template-rows:auto 1fr auto;min-height:100svh;padding:0 clamp(16px,4vw,72px)}
+header,.group,.bar,.effects,.options,.brand,.transport{display:flex;align-items:center}
+header,.effects{justify-content:space-between}
+header{height:84px;position:relative;z-index:2}
+.brand{font-size:17px;font-weight:650;letter-spacing:-.4px;gap:10px}
+.brand svg{width:32px;height:32px;color:var(--accent)}
+.brand small{color:var(--muted);font-size:13px;font-weight:400;letter-spacing:.1em;margin-left:7px;border-left:1px solid #ffffff30;padding-left:16px}
+nav{display:flex;width:max-content;white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%);border:1px solid var(--edge);border-radius:30px;padding:4px;background:#111216}
+nav button{font-size:13px;min-width:75px;border-radius:26px;padding:7px 14px;color:var(--muted)}
+nav [aria-pressed=true]{color:#f7f9ff;background:#2a2d34;box-shadow:0 1px 3px #0004}
+.file{border:1px solid #ffffff26;border-radius:30px;padding:10px 17px;font-size:13px}
+.stage{position:relative;min-height:350px;overflow:hidden;isolation:isolate;border:1px solid var(--edge);border-radius:24px;background:#040508}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.tools,.live,.labels{position:absolute;display:flex;align-items:center;gap:10px}
+.live{left:23px;top:21px;font-size:12px;color:#c2c6ce;pointer-events:none}
+.live:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.tools{right:15px;top:12px;gap:4px}
+.icon,.pick{width:38px;height:38px;border-radius:50%;position:relative;color:#b7bcc6}
+.pick input{position:absolute;width:100%;height:100%;inset:0;opacity:0}
+.pick i{width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #0d0e12,0 0 0 4px #fff3}
+.labels{inset:0;pointer-events:none;display:none;gap:0}
+.labels span{flex:1;text-align:center;align-self:flex-end;margin-bottom:16px;letter-spacing:.1em;font-size:12px;color:var(--muted)}
+.labels span+span{color:var(--accent)}
+.split .labels{display:flex}
+.split .labels:after{content:"";position:absolute;left:50%;width:1px;height:72%;background:linear-gradient(transparent,#ffffff20,transparent)}
+.stage:fullscreen{border:none;border-radius:0}
+.stage.drag{box-shadow:inset 0 0 0 2px var(--accent)}
+footer{padding:22px 6px 25px}
+.transport{gap:16px}
+.bar{gap:13px;flex:1;min-width:0}
+#play{width:50px;height:50px;border-radius:50%;background:var(--accent);color:#07090d;flex-shrink:0}
+#play:hover{filter:brightness(1.1)}
+#play svg{fill:currentColor;stroke:none;width:22px;height:22px}
+.info{width:clamp(125px,17vw,270px);margin-right:5px}
+#title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+#sub{color:var(--muted);font-size:12px;margin-top:3px}
+time{font:12px Consolas,monospace;color:#adb2bc}
+#seek{min-width:40px;flex:1;appearance:none;background:transparent;height:28px;margin:0}
+#seek::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--accent) var(--pct),#ffffff26 var(--pct));height:3px;border-radius:3px}
+#seek::-webkit-slider-thumb{appearance:none;background:#f1f5ff;width:11px;height:11px;border-radius:50%;margin-top:-4px}
+#seek::-moz-range-track{background:#ffffff26;height:3px}
+#seek::-moz-range-progress{background:var(--accent)}
+.effects{gap:16px;margin-top:20px;border-top:1px solid var(--edge);padding-top:17px;font-size:13px}
+.options{gap:clamp(12px,2.4vw,40px);flex-wrap:wrap}
+.options button{gap:9px;color:#c5c9d1;background:none}
+.options button:before{content:"";height:17px;width:30px;border-radius:15px;background:radial-gradient(circle at 8px 50%,#a5a7ac 5px,transparent 5.7px),#ffffff20}
+.options [aria-pressed=true]:before{background:radial-gradient(circle at 21px 50%,var(--accent) 5px,transparent 5.7px),rgba(var(--rgb),.23)}
+.options button:disabled{opacity:.38;cursor:default}
+#demo{font-size:13px;color:var(--muted);padding:6px 8px;border-radius:8px}
+#demo:hover{color:white}
+#demo svg{width:16px}
+@media(max-width:820px){.brand small{display:none}.info{width:140px}.options{gap:15px}.effects{flex-wrap:wrap}nav button{min-width:56px;padding:6px 12px}}
+@media(max-width:650px){header{height:121px;align-items:flex-start;padding-top:16px}nav{bottom:10px}.brand{height:39px;font-size:16px}.file{padding:9px 13px}.stage{min-height:365px;border-radius:18px}.stage.split{min-height:620px}.labels{flex-direction:column}.labels span{align-self:center;display:flex;align-items:end;margin-bottom:4px}.split .labels:after{width:80%;height:1px;left:10%;top:50%;background:#ffffff10}.transport{flex-wrap:wrap;gap:9px 12px}.info{flex:1;min-width:0}.bar{order:4;flex-basis:100%}.options{gap:8px}.options button{justify-content:start}.effects{margin-top:10px}.live{left:14px;top:16px}.tools{right:6px;top:6px}.tools .icon,.pick{width:32px;height:32px}footer{padding:15px 2px}.stage:fullscreen{min-height:0}}
+
+.stage { background:radial-gradient(ellipse at 50% 64%,rgba(var(--rgb),.048),transparent 65%),#040507; }
+.stage.split { min-height:455px }
+.split .labels {display:block}
+.split .labels:after {left:6%;width:88%;height:1px;top:50%;background:linear-gradient(90deg,transparent,#ffffff24 20%,#ffffff24 80%,transparent)}
+.labels span {position:absolute;left:24px;top:16%;font-weight:600}
+.labels span+span {top:56%}
+#sub {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#load {gap:8px}
+.stage:fullscreen .tools,.stage:fullscreen .live {transition:opacity .2s}
+.stage.rest:fullscreen .tools,.stage.rest:fullscreen .live {opacity:0}
+.stage.rest:fullscreen {cursor:none}
+#volume{width:76px;accent-color:var(--accent);margin:0}
+#volume:disabled{opacity:.4}
+@media(max-width:960px){.brand small{display:none}}
+@media(max-width:650px){
+ .labels span{left:14px}.stage.split{min-height:480px}
+ .options button{font-size:12px;padding-inline:0}.effects{gap:9px}
+ #volume {width:64px}.stage:fullscreen{min-height:0}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14"/><ellipse cx="17" cy="17" rx="10" ry="14" transform="rotate(40 17 17)"/><ellipse cx="17" cy="17" rx="5" ry="14" transform="rotate(40 17 17)"/></svg>Chroma Audio<small>电平带实验</small></div>
+<nav aria-label="对比模式"><button data-mode="old" aria-pressed="false">原版</button><button data-mode="new" aria-pressed="true">C1 流光</button><button data-mode="both" aria-pressed="false">对照</button></nav>
+<button class="file" id="load"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v11zM12 11v5m-2.5-2.5h5"/></svg>打开音频</button>
+<input hidden id="file" type="file" accept="audio/*,.flac,.m4a,.opus,.ogg,.wav,.mp3">
+</header>
+<section class="stage" id="stage">
+<canvas id="c" aria-label="电平带"></canvas>
+<div class="labels"><span>原版</span><span>C1 · 进度流光</span></div>
+<div class="live" id="live">无声演示</div>
+<div class="tools">
+<label class="pick" title="选择颜色"><i></i><input type="color" value="#7fd8fa" aria-label="选择颜色" id="color"></label>
+<button class="icon" id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+</div>
+</section>
+<footer>
+<div class="transport">
+<button id="play" aria-label="暂停"><svg viewBox="0 0 24 24"><path id="shape" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>
+<div class="info"><div id="title">电平带演示</div><div id="sub">拖入本地歌曲试听</div></div>
+<div class="bar"><time id="now">00:00</time><input type="range" id="seek" aria-label="进度" value="0" min="0" max="10000"><time id="end">00:24</time></div>
+<input type="range" id="volume" min="0" max="1" step=".01" value=".7" aria-label="音量" title="音量" disabled>
+<button class="icon" id="restart" title="从头播放" aria-label="从头播放"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+</div>
+<div class="effects"><div class="options">
+<button data-fx="flow" aria-pressed="true" title="沿播放进度点亮相邻的频柱">C1 · 进度流光</button>
+</div>
+<button id="demo"><svg viewBox="0 0 24 24"><path d="M3 10v4m5-9v14m5-17v20m5-15v10m4-7v4"/></svg>返回无声演示</button>
+</div>
+</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), canvas=$("c"), ctx=canvas.getContext("2d"), stage=$("stage");
+const count=36, seconds=24, media=new Audio(), fx={flow:true};
+const series=()=>new Float32Array(count);
+const fast=series(), slow=series(), target=series();
+let mode="new", rgb="127,216,250", playing=true, elapsed=8, fileURL="", generation=0;
+let ac, analyser, gain, spectrum, bins, w, h, prior=0, textures, raf=0;
+media.preload="auto"; media.loop=true;
+const clamp=x=>Math.max(0,Math.min(1,x));
+const ink=a=>"rgba("+rgb+","+clamp(a)+")";
+const fmt=t=>String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%60)).padStart(2,"0");
+function resize(){
+  w=canvas.clientWidth;h=canvas.clientHeight;
+  const d=Math.min(2,devicePixelRatio||1);
+  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+  ctx.setTransform(d,0,0,d,0,0);
+  repaint();
+}
+new ResizeObserver(resize).observe(canvas);resize();
+
+function initAudio(){
+  if(ac)return;
+  ac=new AudioContext({latencyHint:.04});
+  const source=ac.createMediaElementSource(media);
+  // Only the playback gain feeds the audible output. The meter has no return path.
+  gain=ac.createGain();gain.gain.value=+$("volume").value;
+  source.connect(gain).connect(ac.destination);
+  analyser=ac.createAnalyser();
+  analyser.fftSize=4096;
+  analyser.smoothingTimeConstant=0;
+  source.connect(analyser);
+  spectrum=new Float32Array(analyser.frequencyBinCount);
+  const hi=Math.min(18000,ac.sampleRate*.49);
+  // Cover the complete spectrum. Sampling only the center of each log
+  // band can miss narrow tones between neighboring columns.
+  bins=Array.from({length:count+1},(_,i)=>
+    Math.max(1,Math.round(28*(hi/28)**(i/count)*analyser.fftSize/ac.sampleRate)));
+}
+function measureBands(){
+  analyser.getFloatFrequencyData(spectrum);
+  for(let i=0;i<count;i++){
+    const start=bins[i],end=Math.max(start+1,bins[i+1]);
+    let power=0;
+    for(let k=start;k<end;k++)power+=10**(spectrum[k]/10);
+    const level=10*Math.log10(power/(end-start)+1e-14);
+    target[i]=clamp((level+86)/68)**1.08;
+  }
+}
+function simulate(t){
+  // Silent motion only. No oscillator, sample or audio source.
+  for(let i=0;i<count;i++){
+    const u=i/(count-1), wave=Math.sin(t*1.75-u*8);
+    const beat=Math.exp(-6*((t*1.8+u*.45)%1));
+    const ripple=Math.sin(1.3*i+2.1*t)*.5+Math.sin(3.7*i-3.5*t)*.32+Math.sin(.4*i-1.5*t)*.45;
+    target[i]=clamp(.38+.09*wave+.20*ripple+(.55-.31*u)*beat+.11*Math.sin(11*u+t*.75)-.12*u);
+  }
+}
+function step(dt){
+  const follow=k=>1-(1-k)**(dt*60);
+  const rise=follow(.38),fall=follow(.13),rise2=follow(.16),fall2=follow(.055);
+  for(let i=0;i<count;i++){
+    fast[i]+=(target[i]-fast[i])*(target[i]>fast[i]?rise:fall);
+    slow[i]+=(target[i]-slow[i])*(target[i]>slow[i]?rise2:fall2);
+  }
+}
+function reset(){
+  for(const a of [fast,slow,target])a.fill(0);
+  if(!fileURL) simulate(elapsed);
+  else if(media.readyState>=2)measureBands();
+  step(1);
+}
+function buildTextures(){
+  function strip(stops,up){
+    const c=document.createElement("canvas");c.width=1;c.height=256;
+    const g=c.getContext("2d"),gradient=g.createLinearGradient(0,up?256:0,0,up?0:256);
+    for(const [at,a] of stops)gradient.addColorStop(at,ink(a));
+    g.fillStyle=gradient;g.fillRect(0,0,1,256);return c;
+  }
+  // One smooth lobe with flat ends. Leave the cap and progress line unlit.
+  // Dither only the cached alpha, so the rounding pattern never flickers.
+  function softWash(up){
+    const c=document.createElement("canvas");c.width=32;c.height=512;
+    const g=c.getContext("2d"),image=g.createImageData(c.width,c.height);
+    const [r,green,b]=rgb.split(",").map(Number);
+    for(let y=0;y<c.height;y++){
+      const t=(y+.5)/c.height;
+      const alpha=255*.55*Math.sin(Math.PI*clamp((t-.025)/.89))**2;
+      const row=up?c.height-1-y:y;
+      for(let x=0;x<c.width;x++){
+        const i=4*(row*c.width+x);
+        const noise=(52.9829189*((.06711056*x+.00583715*y)%1))%1;
+        image.data[i]=r;image.data[i+1]=green;image.data[i+2]=b;
+        image.data[i+3]=Math.floor(alpha+noise);
+      }
+    }
+    g.putImageData(image,0,0);return c;
+  }
+  return {
+    main:strip([[0,.65],[.15,.52],[.35,.36],[.6,.22],[.85,.12],[.95,.16],[1,.32]],true),
+    mirror:strip([[0,.42],[.15,.33],[.35,.22],[.6,.12],[.85,.055],[1,.035]],false),
+    wash:softWash(true),
+    reflection:softWash(false)
+  };
+}
+function draw(top,height,modern,progress){
+  const flow=modern && fx.flow;
+  const midY=height*.618, extent=height*.30;
+  const span=w*.618, left=(w-span)/2, cell=span/count;
+  const cursor=progress*w;
+  const size=Math.max(1,cell-Math.max(1.5,cell*.3));
+  ctx.save();ctx.translate(0,top);
+  ctx.beginPath();ctx.rect(0,0,w,height);ctx.clip();
+  ctx.globalCompositeOperation="lighter";
+  const segments=new Path2D(), caps=new Path2D(), mirrorCaps=new Path2D();
+  const to=Math.min(left,cursor);
+  if(to>0)segments.rect(0,midY-1.5,to,3);
+  for(let i=0;i<count;i++){
+    const center=left+(i+.5)*cell;
+    const x=center-size/2, len=fast[i]*extent, echo=slow[i]*extent*.62;
+    const fill=clamp((cursor-left-i*cell)/cell);
+    if(fill>0)segments.rect(x,midY-1.5,size*fill,3);
+    const delta=(center-cursor)/cell;
+    const focus=flow?Math.exp(-.5*(delta/(delta<0?1.65:1.12))**2):0;
+    if(len>.15){
+      const y=midY-Math.min(4,len*.8)-len;
+      ctx.globalAlpha=clamp(len/5);ctx.drawImage(textures.main,x,y,size,len);
+      caps.moveTo(x,y+.5);caps.lineTo(x+size,y+.5);
+      ctx.globalAlpha=1;
+      if(focus>.003 && len>5){
+        ctx.globalAlpha=focus*clamp((len-5)/18);
+        ctx.drawImage(textures.wash,x,y,size,len);
+        ctx.globalAlpha=1;
+      }
+    }
+    if(echo>.15){
+      const y=midY+Math.min(4,echo*.8);
+      ctx.globalAlpha=clamp(echo/5)*.456;ctx.drawImage(textures.mirror,x,y,size,echo);
+      mirrorCaps.moveTo(x,y+echo-.5);mirrorCaps.lineTo(x+size,y+echo-.5);
+      ctx.globalAlpha=1;
+      if(focus>.003 && echo>5){
+        ctx.globalAlpha=.20*focus*clamp((echo-5)/12);
+        ctx.drawImage(textures.reflection,x,y,size,echo);
+        ctx.globalAlpha=1;
+      }
+    }
+  }
+  if(cursor>left+span)segments.rect(left+span,midY-1.5,cursor-left-span,3);
+  ctx.shadowColor=ink(1);
+  for(const [path,sign,strength,blur] of [[caps,-1,1,8.4],[mirrorCaps,1,.456,4.8]]){
+    const color=ctx.createLinearGradient(0,midY,0,midY+sign*10);
+    color.addColorStop(0,ink(0));color.addColorStop(1,ink(strength));
+    ctx.strokeStyle=color;ctx.shadowBlur=blur;ctx.lineWidth=1;ctx.stroke(path);
+  }
+  ctx.shadowBlur=10;ctx.fillStyle=ink(.828);ctx.fill(segments);
+  ctx.shadowBlur=0;
+  ctx.restore();
+}
+function duration(){return fileURL?(Number.isFinite(media.duration)?media.duration:0):seconds}
+function progress(){
+  const total=duration(),t=fileURL?media.currentTime:elapsed;
+  const fraction=total?clamp(t/total):0;
+  const a=fmt(t),b=fmt(total);
+  if($("now").textContent!==a)$("now").textContent=a;
+  if($("end").textContent!==b)$("end").textContent=b;
+  $("seek").value=fraction*10000;$("seek").style.setProperty("--pct",100*fraction+"%");
+  return fraction;
+}
+function repaint(){
+  if(!raf)raf=requestAnimationFrame(frame);
+}
+function frame(ts){
+  raf=0;
+  const dt=Math.min(.08,(ts-prior)/1000);prior=ts;
+  if(playing){
+    if(fileURL)measureBands();
+    else {elapsed=(elapsed+dt)%seconds;simulate(elapsed)}
+    step(dt);
+  }
+  const p=progress();
+  if(!textures)textures=buildTextures();
+  ctx.clearRect(0,0,w,h);
+  if(mode==="both"){
+    draw(0,h/2,false,p);draw(h/2,h/2,true,p);
+  }else draw(0,h,mode==="new",p);
+  if(playing)repaint();
+}
+function showPlay(on){
+  repaint();
+  playing=on;
+  $("shape").setAttribute("d",on?"M5 4h5v16H5zM14 4h5v16h-5z":"M6 3L21 12L6 21Z");
+  $("play").setAttribute("aria-label",on?"暂停":"播放");
+}
+function seek(f){
+  if(fileURL){if(duration())media.currentTime=duration()*clamp(f)}
+  else elapsed=seconds*clamp(f);
+  reset();repaint();
+}
+function unload(){
+  generation++;media.pause();media.removeAttribute("src");media.load();
+  if(fileURL)URL.revokeObjectURL(fileURL);
+  fileURL="";$("volume").disabled=true;
+}
+function demo(){
+  unload();elapsed=8;reset();showPlay(true);
+  $("title").textContent="电平带演示";$("sub").textContent="拖入本地歌曲试听";
+  $("live").textContent="无声演示";
+}
+async function play(){
+  const token=++generation;
+  if(!fileURL){showPlay(true);return}
+  try{
+    await ac.resume();
+    if(token!==generation)return;
+    await media.play();
+    if(token!==generation)return;
+    $("sub").textContent="实时分析 · 循环播放";
+    showPlay(true);
+  }catch(e){
+    if(token!==generation)return;
+    showPlay(false);$("sub").textContent="无法播放，请换一首音频";
+  }
+}
+function toggle(){
+  if(playing){generation++;media.pause();showPlay(false)}
+  else play();
+}
+function load(f){
+  if(!f)return;
+  unload();showPlay(false);initAudio();
+  $("volume").disabled=false;$("title").textContent=f.name;$("sub").textContent="正在载入…";
+  $("live").textContent="本地音频";fileURL=URL.createObjectURL(f);media.src=fileURL;
+  reset();play();
+}
+function selectView(next){
+  mode=next;repaint();
+  stage.classList.toggle("split",mode==="both");
+  document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===mode));
+  document.querySelectorAll("[data-fx]").forEach(b=>b.disabled=mode==="old");
+}
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>selectView(b.dataset.mode));
+document.querySelectorAll("[data-fx]").forEach(b=>b.onclick=()=>{
+  repaint();const key=b.dataset.fx;fx[key]=!fx[key];b.setAttribute("aria-pressed",fx[key]);
+});
+$("file").onchange=e=>{load(e.target.files[0]);e.target.value=""};
+$("load").onclick=()=>$("file").click();
+$("volume").oninput=e=>gain?.gain.setTargetAtTime(+e.target.value,ac.currentTime,.012);
+$("play").onclick=toggle;
+$("seek").oninput=e=>seek(e.target.value/10000);
+$("restart").onclick=()=>{seek(0);play()};
+$("demo").onclick=demo;
+$("color").oninput=e=>{
+  const a=e.target.value.slice(1).match(/../g).map(x=>parseInt(x,16));
+  repaint();rgb=a.join(",");document.documentElement.style.setProperty("--rgb",rgb);textures=null;
+  $("play").style.color=a[0]*.3+a[1]*.6+a[2]*.1<128?"white":"#07090d";
+};
+for(const ev of ["dragover","drop"])document.addEventListener(ev,e=>{
+  e.preventDefault();stage.classList.toggle("drag",ev==="dragover");
+  if(ev==="drop")load(e.dataTransfer.files[0]);
+});
+document.addEventListener("dragleave",e=>{if(!e.relatedTarget)stage.classList.remove("drag")});
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():stage.requestFullscreen();
+let idle;
+function wake(){
+  clearTimeout(idle);stage.classList.remove("rest");
+  if(document.fullscreenElement)idle=setTimeout(()=>stage.classList.add("rest"),2500);
+}
+stage.addEventListener("pointermove",wake);
+document.addEventListener("fullscreenchange",()=>{
+  $("full").title=document.fullscreenElement?"退出全屏":"全屏";
+  $("full").setAttribute("aria-label",$("full").title);
+  wake();resize();
+});
+document.addEventListener("keydown",e=>{
+  if(e.altKey||e.metaKey||e.ctrlKey||e.target.matches("input"))return;
+  if(e.code==="Space"&&!e.target.matches("button")){e.preventDefault();toggle()}
+  if(e.key==="1")selectView("old");
+  if(e.key==="2")selectView("new");
+  if(e.key==="3")selectView("both");
+});
+window.addEventListener("pagehide",e=>{if(!e.persisted)unload()});
+reset();repaint();
+</script>
+</body>
+</html>

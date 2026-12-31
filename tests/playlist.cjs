@@ -35,8 +35,8 @@ async function testAnalysis(browser, url) {
       if (this.name.endsWith(".wav")) stats.reads.push(this.name);
       return read.call(this);
     };
-    const decode = AudioContext.prototype.decodeAudioData;
-    AudioContext.prototype.decodeAudioData = async function (bytes) {
+    const decode = OfflineAudioContext.prototype.decodeAudioData;
+    OfflineAudioContext.prototype.decodeAudioData = async function (bytes) {
       stats.decodes++;
       stats.peak = Math.max(stats.peak, ++stats.active);
       try {
@@ -242,6 +242,16 @@ async function testVisualizer(browser, url) {
     level = 220;
     paint(0);
     const visible = !blank();
+    // 固定等高频柱，对比同一位置在流光到达前、到达时和离开后的亮度。
+    const probe = (progress) => {
+      paint(progress, 600);
+      const alpha = y => ctx.getImageData(610, y, 1, 1).data[3];
+      return [alpha(190), alpha(284), alpha(141), alpha(247)];
+    };
+    const before = probe(.25), lit = probe(610 / 1200), after = probe(.75);
+    const flow = lit[0] - before[0] > 115 && lit[1] - before[1] > 15
+      && lit[1] - before[1] < 35 && lit[2] === before[2]
+      && after[0] === before[0] && after[1] === before[1] && after[3] > 120;
     level = 0;
     paint(0, 180);
     const silent = blank();
@@ -257,15 +267,45 @@ async function testVisualizer(browser, url) {
     const beat = particles.length > 0;
     prepareRing(160);
     paintParticles("230,110,180", 2300);
-    return { idle, counts, visible, silent, erased, beat, expired: !particles.length };
+    return { idle, counts, visible, flow, silent, erased, beat, expired: !particles.length };
   });
   assert.deepEqual(result, {
-    idle: true, counts: [0, 1, 19, 38, 38], visible: true, silent: true,
+    idle: true, counts: [0, 1, 19, 38, 38], visible: true, flow: true, silent: true,
     erased: true, beat: true, expired: true,
   });
   assert.deepEqual(errors, []);
   await page.close();
-  console.log("PASS  idle canvas, ribbon layout, silence, end wipe and beat particles");
+  console.log("PASS  idle canvas, ribbon layout, C1 flow, silence, end wipe and beat particles");
+}
+
+async function testShuffleLyrics(browser, url) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  await page.goto(url);
+  await page.waitForFunction(() => !restoring);
+  const song = name => ({name, mimeType:"audio/wav", buffer:silentWav(352844)});
+  await page.setInputFiles("#audioInput", [song("B.wav"), song("A.wav"),
+    {name:"B.lrc", mimeType:"text/plain", buffer:Buffer.from("[00:00.00]first\n[00:01.00]middle\n[00:02.00]last")}]);
+  await page.waitForFunction(() => Lyrics.entries.length === 3);
+  await page.evaluate(() => selectTrack(1));
+  await page.waitForFunction(() => !Lyrics.entries.length && audio.readyState >= 1);
+  await page.evaluate(() => {
+    playbackOrder = "shuffle";
+    shuffleOrder.reset();
+    audio.currentTime = 3;
+  });
+  await page.waitForFunction(() => !audio.seeking && audio.currentTime > 2);
+  const initial = await page.evaluate(() => {
+    selectTrack(nextTrackIndex(), false, false, "next");
+    return [currentTrack, document.querySelector("#lyricsTrack .on")?.textContent,
+      document.querySelector("#lyricsTrack").style.transform];
+  });
+  console.log("Cached lyrics on shuffle", initial);
+  assert.deepEqual(initial, [0, "first", "translateY(0px)"]);
+  await page.waitForFunction(() => audio.readyState >= 1);
+  await page.evaluate(() => { audio.currentTime = 1.5; });
+  await page.waitForFunction(() => document.querySelector("#lyricsTrack .on")?.textContent === "middle");
+  await page.close();
 }
 
 async function testLyricsHandoff(browser, url) {
@@ -419,6 +459,20 @@ async function testFullscreenMotion(browser, url) {
   assert.equal(glow[2], 0);
   await page.mouse.move(40, 30);
   await page.waitForFunction(() => window.tilts.at(-1) < 12);
+  // Cross the dock without any intermediate pointer events on the canvas.
+  const revealDock = async () => {
+    await page.mouse.move(640, 800);
+    await page.waitForSelector("#fsDock:visible");
+    await page.waitForFunction(() => getComputedStyle($("#fsDock")).transform === "none");
+  };
+  await revealDock();
+  await page.hover("#mute");
+  await page.waitForFunction(() => window.tilts.at(-1) > 16);
+  await page.hover("#loop");
+  await page.waitForFunction(() => window.tilts.at(-1) < 14);
+  await page.click("#loop");
+  assert.ok(await page.evaluate(() => audio.loop && $("#loop").getAttribute("aria-pressed") === "true"));
+  await page.click("#loop");
   // 6.4vh at 804px yields a fractional row height. Verify the last line still centers.
   await page.waitForFunction(() => {
     const track = $("#lyricsTrack"), row = $(".lyrics-row.on");
@@ -431,6 +485,27 @@ async function testFullscreenMotion(browser, url) {
   await exit();
   await page.evaluate(() => $("#modeRibbon").click());
   await enter();
+  await revealDock();
+  const dockBox = await page.locator("#fsDock").boundingBox();
+  const yawAbove = (value) => page.waitForFunction(limit =>
+    parseFloat($("#motionPlane").style.transform.split("rotateY(")[1]) > limit, value);
+  await page.hover("#loop");
+  await page.waitForFunction(() => parseFloat($("#motionPlane").style.transform.split("rotateY(")[1]) < -4);
+  await page.hover("#mute");
+  await yawAbove(3);
+  const slider = await page.locator("#volume").boundingBox();
+  await page.mouse.move(slider.x + 10, slider.y + slider.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(slider.x + slider.width - 10, slider.y + slider.height / 2);
+  await yawAbove(4.3);
+  await page.mouse.up();
+  assert.ok(await page.evaluate(() => outputVolume > .9));
+  assert.deepEqual(await page.locator("#fsDock").boundingBox(), dockBox);
+  await page.click("#quickFx");
+  await page.hover("#fxMenu [data-fx=off]");
+  await page.waitForFunction(() => parseFloat($("#motionPlane").style.transform.split("rotateY(")[1]) < 2.5);
+  await page.click("#quickFx");
+  console.log("PASS  parallax over ring controls, ribbon controls, volume drag and effects menu");
   await page.mouse.move(1210, 690);
   await page.waitForFunction(() => ribbonPad > 0 && $("#motionPlane").style.transform.includes("rotateY(7"));
   assert.ok(await page.evaluate(() => !canvas.style.transform && !$("#lyricPlane").style.transform));
@@ -454,6 +529,55 @@ async function testFullscreenMotion(browser, url) {
   assert.deepEqual(errors, []);
   await page.close();
   console.log("PASS  fullscreen entry, ring & lyric planes, ribbon, idle motion, pointer takeover, exit and settings");
+}
+
+async function testMixedImport(browser, url) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForFunction(() => !restoring);
+  const accept = (await page.getAttribute("#audioInput","accept")).split(",");
+  assert(accept.includes(".lrc") && accept.includes(".txt"));
+  const song = name => ({name:name+".wav", mimeType:"audio/wav", buffer:silentWav()});
+  const lyrics = (name,line) => ({name,mimeType:"text/plain",buffer:Buffer.from("[00:00.00]"+line)});
+  const add = files => page.setInputFiles("#audioInput", files);
+  await add([song("Alpha"),lyrics("ALPHA.txt","fallback"),lyrics("alpha.LRC","first"),
+    lyrics("beta.txt","second"),song("Beta"),song("Gamma"),lyrics("gamma.lrc","a"),
+    lyrics("GAMMA.lrc","b"),song("Dup"),song("dup"),lyrics("dup.lrc","skip")]);
+  await page.waitForFunction(()=>Lyrics.entries[0]?.text==="first" && !librarySaving);
+  assert.deepEqual(await page.evaluate(()=>tracks.map(t=>t.lrcFile?.name||null)),
+    ["alpha.LRC","beta.txt",null,null,null]);
+  await add([song("Alpha")]);
+  await page.waitForFunction(()=>tracks.length===6&&!librarySaving&&!libraryError);
+  await page.reload();
+  await page.waitForFunction(()=>!restoring&&tracks.length===6);
+  assert(await page.evaluate(()=>!tracks[5].lrcFile));
+  // A track which was never played must keep its sidecar across reload.
+  await page.evaluate(()=>selectTrack(1));
+  await page.waitForFunction(()=>Lyrics.entries[0]?.text==="second");
+  await page.evaluate(()=>selectTrack(5));
+  assert(await page.evaluate(()=>!Lyrics.entries.length));
+  await add([lyrics("alpha.lrc","new")]);
+  await page.waitForFunction(()=>Lyrics.entries[0]?.text==="new");
+  await page.evaluate(()=>selectTrack(0));
+  await page.waitForFunction(()=>Lyrics.entries[0]?.text==="first");
+  await page.evaluate(bytes=>{
+    const drop=new DataTransfer();
+    drop.items.add(new File([new Uint8Array(bytes)],"Dropped.wav",{type:"audio/wav"}));
+    drop.items.add(new File(["[00:00.00]dropped"],"dropped.txt"));
+    document.querySelector("#player").dispatchEvent(new DragEvent("drop",{bubbles:true,dataTransfer:drop}));
+  },Array.from(silentWav()));
+  await page.waitForFunction(()=>tracks.length===7);
+  await page.evaluate(()=>selectTrack(6));
+  await page.waitForFunction(()=>Lyrics.entries[0]?.text==="dropped");
+  await add([song("Notes"),{name:"Notes.txt",mimeType:"text/plain",buffer:Buffer.from("no timing")}]);
+  await page.evaluate(()=>selectTrack(7));
+  await page.waitForFunction(()=>!Lyrics.entries.length && $("#lyricsStatus").textContent.includes("时间轴"));
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log("PASS  song picker, drag/drop, same-name lyrics, collisions, TXT and unplayed reload");
 }
 
 async function run() {
@@ -595,9 +719,11 @@ async function run() {
     await reloadAndCheck();
     assert.deepEqual(errors, []);
     console.log("PASS  v1/v2 migration, stable independent IDs and second reload");
+    await testMixedImport(browser, page.url());
     await testAnalysis(browser, page.url());
     await testPlaylistView(browser, page.url());
     await testVisualizer(browser, page.url());
+    await testShuffleLyrics(browser, page.url());
     await testLyricsHandoff(browser, page.url());
     await testFullscreenMotion(browser, page.url());
   } finally {

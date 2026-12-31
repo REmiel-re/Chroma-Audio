@@ -1,0 +1,114 @@
+/* Settings navigation reuses the spatial selector's moving marker. */
+#drawer {
+  width: min(408px, 92vw);
+  --header-clearance: 142px;
+}
+#drawer [role="tabpanel"] :is(button,input) { scroll-margin-block: var(--header-clearance) 16px; }
+.settings-header {
+  position: sticky; top: 0; z-index: 3;
+  background: var(--panel); padding-bottom: 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.settings-header .drawer-head { height: 68px; border: 0; }
+.settings-tabs button { flex: 1; padding-inline: 5px; font-size: var(--label); }
+.settings-tabs button[aria-selected="true"] { color: var(--accent-contrast); }
+#drawer [role="tabpanel"] > .section:first-child { border-top: 0; }
+#drawer [role="tabpanel"] > .section:last-child { padding-bottom: 0; }
+#visualPanel .visual-toggle-row { margin-top: 0; }
+#visualPanel .visual-mode-picker { margin-bottom: 20px; }
+#visualPanel .visual-mode-picker + .setting-row {
+  border-top: 1px solid var(--edge); padding-top: 18px;
+}
+.lyrics-summary {
+  padding: 16px; border-radius: var(--radius-control);
+  background: var(--surface); border: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.lyrics-summary small { color: var(--ui); font-size: var(--caption); }
+.lyrics-summary #lyricsSong { font-size: 17px; margin: 8px 0 0; }
+.lyrics-summary #lyricsArtist { margin: 4px 0 0; }
+.lyrics-summary #lyricsArtist:empty { display: none; }
+#lyricsPanel .lyrics-tools {
+  border-top: 1px solid var(--edge); margin-top: 18px; padding-top: 18px;
+}
+#lyricsPanel .lyrics-status { order: -1; width: 100%; margin-bottom: 4px; }
+.player #trackName { font-size: clamp(18px, 1.8vw, 20px); line-height: 1.3; margin-bottom: 5px; font-weight: 650; }
+.player #trackInfo { color: var(--muted); font-size: var(--label); line-height: 1.5; }
+#trackInfo strong { font-weight: 550; color: #e1e2dc; }
+.meta .time { flex-shrink: 0; white-space: nowrap; }
+.meta #current { color: var(--text); font-weight: 600; }
+
+/* Keep the range hit area stable as the painted rail expands. */
+.seek { position: relative; }
+#seek { touch-action: pan-y; margin: 0; }
+#seek:disabled { opacity: .55; }
+#seekTip {
+  position: absolute; z-index: 2; bottom: calc(100% - 1px);
+  color: var(--text); font-size: var(--caption); font-variant-numeric: tabular-nums;
+  padding: 5px 10px; background: #242522; border: 1px solid #ffffff30;
+  box-shadow: 0 4px 12px #0005; border-radius: 9px; white-space: nowrap;
+  pointer-events: none; opacity: 0; transform: translate(-50%,4px);
+  transition: transform var(--hover) var(--ease), opacity var(--hover);
+}
+#seekTip.visible { opacity: 1; transform: translate(-50%,0); }
+#seek::-webkit-slider-runnable-track { transition: height var(--hover); }
+/* Hide only the handle, retaining the native drag target. */
+#seek::-webkit-slider-thumb { opacity: 0; }
+#seek::-moz-range-thumb { opacity: 0; }
+#seek:enabled:is(:hover,.dragging,:focus-visible)::-webkit-slider-runnable-track { height: 6px; }
+#seek:enabled:is(:hover,.dragging,:focus-visible)::-webkit-slider-thumb { margin-top: -4px; }
+#seek::-moz-range-track { transition: height var(--hover); }
+#seek:enabled:is(:hover,.dragging,:focus-visible)::-moz-range-track { height: 6px; }
+
+/* The ordinary player already has the full spatial switch below it. */
+#quickFx { display: none; }
+.visual:fullscreen #fsDock #quickFx { display: inline-flex; }
+#quickFx[aria-expanded="true"] { border-color: var(--ui); }
+#fxMenu {
+  position: fixed; z-index: 9; width: min(222px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px); overflow: auto;
+  background: var(--raised); color: var(--text);
+  border: 1px solid #ffffff24; border-radius: 16px; padding: 6px;
+  box-shadow: 0 12px 36px #0008;
+}
+.fx-menu-title { color: var(--muted); padding: 9px 12px; font-size: var(--caption); font-weight: 600; }
+#fxMenu button {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 12px; width: 100%; min-height: 38px;
+  background: transparent; border: none; border-radius: 10px;
+  font-size: var(--label); font-weight: 500; color: inherit;
+}
+#fxMenu button[aria-checked="true"] { background: rgba(var(--ui-rgb),.1); color: var(--ui); }
+#fxMenu button[aria-checked="true"]::after {
+  content: ""; width: 5px; height: 10px;
+  border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: translate(-3px,-1px) rotate(45deg);
+}
+#fxMenu button:hover { background: #ffffff12; }
+#fxMenu button:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  #fxMenu:not([hidden]) { animation: fx-enter var(--hover) var(--ease); }
+  @keyframes fx-enter { from { opacity:0; transform:scale(.96); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  #seekTip { transition: none; }
+  #seek::-webkit-slider-runnable-track { transition: none; }
+  #seek::-moz-range-track { transition: none; }
+}
+@media (max-width: 680px) {
+  .controls .control-left { display:none; }
+  .controls .control-right { display: contents; }
+  .controls .transport { grid-column: 2; grid-row: 1; }
+  #mute { grid-column: 3; grid-row: 1; justify-self: end; }
+  .meta { padding-bottom: 6px; gap: 10px; }
+}
+@media (max-width: 360px) {
+  .controls { padding-inline: 12px; gap: 4px; }
+  .controls .transport { gap: 7px; }
+  .settings-tabs button { font-size: 12px; }
+}
+@media (max-height: 560px) {
+  .settings-header .drawer-head { height: 50px; }
+  .settings-header { padding-bottom: 8px; }
+  #drawer { --header-clearance: 106px; }
+}

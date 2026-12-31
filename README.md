@@ -30,6 +30,12 @@ The project itself started as a tiny HTML test for extracting the dominant color
 
 ### 🎛️ Feature Details
 
+#### Playback and Chroma Spatial
+
+Use the second mode button to cycle through sequential play, list repeat and shuffle. Shuffle keeps the playlist in order. Previous follows playback history and Next draws again. Repeat one is independent.
+
+Choose a spatial preset below the player to bypass manual EQ and headroom. Switching off restores both settings. In fullscreen, move to the bottom edge or press Tab to reveal the track title, artist and controls. In ribbon mode, the bars light up as the progress line passes them.
+
 #### Playlist
 
 Open Playlist and click + to add tracks, or use the folder icon to import music from a folder and its subfolders. Drag a track to change its position. The browser remembers the edited list and the selected track. If you see “Saving…”, wait for it to finish before closing the page. Edit the playlist in one tab at a time.
@@ -42,7 +48,7 @@ The player saves track tags and frequency ranges in IndexedDB. It analyzes up to
 
 For an album, use folder import. Keep `Song.flac` and `Song.lrc` in the same folder. The player saves each unique match even before you play the track. If several files match, choose one manually in settings.
 
-You can also drop lyrics with audio or bind a file manually. Keep the original files, since manually bound lyrics use a limited cache and older entries may be removed. The player detects UTF-8 and GB18030, highlights the current line between the previous and next lines, and reports timing differences. In ring mode the lyrics appear to the right of the visualizer.
+You can also select matching LRC or timed TXT files together with audio, drag them into the player or bind a file manually. Keep the original files, since manually bound lyrics use a limited cache and older entries may be removed. The player detects UTF-8 and GB18030, highlights the current line between the previous and next lines, and reports timing differences. In ring mode the lyrics appear to the right of the visualizer.
 
 #### Spectrum Visualization
 
@@ -66,7 +72,7 @@ You can set a photo as the player background. A cropping tool lets you drag to r
 
 #### Accent Color Extraction
 
-When a background image is uploaded, the system extracts colors from it and shows them as a swatch palette. Click any swatch to apply it as the interface accent color, which drives the buttons, progress bar and EQ sliders across the whole UI. Without a background image, you can still pick a color manually from the color scale.
+When a background image is uploaded, the system extracts colors from it and shows them as a swatch palette. Click any swatch to apply it as the interface accent color, which drives the buttons, progress bar and EQ sliders across the whole UI. Without a background image, you can still pick a color manually using the color field, hue slider or HEX input.
 
 #### 10-Band Equalizer
 
@@ -92,21 +98,21 @@ Open [index.html](index.html) in a modern browser. Drag audio files onto the win
 
 ### 🧩 Source Code
 
-The single-file release is built from the [1.6.0 source tree](chroma-audio-player-1.6.0-source/).
+The single-file release is built from the [2.0.0 source tree](chroma-audio-player-2.0.0-source/).
 
 - `page.template.html` — page structure and SVG icons
 - `styles/` — base, player, appearance, equalizer, playlist, spectrum, responsive, lyrics CSS
-- `scripts/` — core, library, audio-analysis, playlist, player, interface, appearance, lyrics, drawer-scroll, tab-title, ring-shift, fullscreen-motion JS
+- `scripts/` — playback, library, audio analysis, spatial processing, lyrics and interface modules
 - `build.mjs` — combines the source files into the single-file distributable
 
 After editing, rebuild with:
 
 ```sh
-cd chroma-audio-player-1.6.0-source
+cd chroma-audio-player-2.0.0-source
 node build.mjs
 ```
 
-Copy the generated `chroma-audio-player-release-1.6.0.bundled.html` to the project root as `index.html`. See the [source guide](chroma-audio-player-1.6.0-source/README.md) for browser tests.
+The build updates both `chroma-audio-player-release-2.0.0.bundled.html` and the root `index.html`. See the [source guide](chroma-audio-player-2.0.0-source/README.md) for browser tests.
 
 ### 🤖 Development Note
 
@@ -123,7 +129,9 @@ This project is an AI-assisted creation. The author provided the product ideas, 
 
 Built through iterative development with AI, from early betas to the current release series. The newest version always lives in `index.html`; older versions are archived in the `archive/` directory. Version milestones are marked with git tags.
 
-**1.6.0 · Fullscreen Motion** adds pointer parallax, idle camera motion and a gradual fullscreen entrance. It reduces background rendering, removes the broad halo around the ring and keeps long lyric tracks aligned.
+**2.0.0 · Chroma Spatial and playback controls** adds two spatial presets, independent shuffle and repeat, fullscreen controls, C1 ribbon lighting and a redesigned accent picker. It fixes lyric positioning on track changes and pausing during gapless transitions.
+
+**[1.6.0 · Fullscreen Motion](archive/chroma-audio-player-release-1.6.0.html)** adds pointer parallax, idle camera motion and a gradual fullscreen entrance. It reduces background rendering, removes the broad halo around the ring and keeps long lyric tracks aligned.
 
 **[1.5.1 · Visualizer & Playlist](archive/chroma-audio-player-release-1.5.1.html)** adds trailing ring contours and beat particles, refines the level ribbon and reduces redundant drawing. Opening the playlist reveals the selected track. Hover over a truncated title to read it in full.
 
@@ -177,11 +185,17 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 播放器会将歌曲标签和频谱分析结果保存在浏览器的 IndexedDB 中。首次导入时最多同时分析两首，优先处理当前选中的歌曲。再次打开时会复用已有结果。清除站点数据也会清除歌单和缓存。
 
+#### 播放与 Chroma Spatial
+
+第二个模式按钮依次切换顺序播放、列表循环和列表随机。随机播放保留歌单原序，上一首沿播放历史回退，下一首重新随机抽取。单曲循环可独立开启。
+
+在播放器下方选择「环绕声场」或「中频增强」后，手动 EQ 和防失真余量暂时失效，关闭空间音效即可恢复原设置。全屏时将鼠标移至底部或按 Tab，即可查看歌名、艺术家和播放控件。电平带模式下，进度线经过时会点亮附近的频柱。
+
 #### 歌词
 
 批量导入专辑时，建议使用文件夹图标。把 `歌曲名.flac` 和 `歌曲名.lrc` 放在同一目录，播放器会自动配对。即使歌曲还没播放过，重新打开后也能读取配好的歌词。遇到多份同名歌词时，可在设置中手动选择。
 
-也可以把歌词和音频一起拖入窗口，或在设置里手动绑定。手动绑定的歌词使用容量有限的缓存，较早的记录可能被清理，请保留原文件。播放器会自动识别 UTF-8 和 GB18030 编码，同时显示上一句、当前句和下一句，高亮当前句，并在歌词和音频时长明显不符时提示偏差。环形模式下，歌词位于圆环右侧。
+也可以用「+」同时选择音频和同名 LRC 或带时间轴的 TXT，一起拖入窗口，或在设置里手动绑定。手动绑定的歌词使用容量有限的缓存，较早的记录可能被清理，请保留原文件。播放器会自动识别 UTF-8 和 GB18030 编码，同时显示上一句、当前句和下一句，高亮当前句，并在歌词和音频时长明显不符时提示偏差。环形模式下，歌词位于圆环右侧。
 
 #### 频谱可视化
 
@@ -205,7 +219,7 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 #### 主色调提取
 
-上传背景图片后，系统会从图片中提取颜色生成色板。点击任意色板即可将其设为界面强调色，按钮、进度条、均衡器滑块等全界面联动换色。即使没有背景图片，也可以从手动色阶中直接选择颜色。
+上传背景图片后，系统会从图片中提取颜色生成色板。点击任意色板即可将其设为界面强调色，按钮、进度条、均衡器滑块等全界面联动换色。即使没有背景图片，也可以通过二维色板、色相滑条或 HEX 输入选择颜色。
 
 #### 十段均衡器
 
@@ -231,21 +245,21 @@ The author is not a front-end developer — this project is an AI-assisted creat
 
 ### 🧩 源码（模块化）
 
-单文件发行版由 [1.6.0 模块化源码](chroma-audio-player-1.6.0-source/) 构建。
+单文件发行版由 [2.0.0 模块化源码](chroma-audio-player-2.0.0-source/) 构建。
 
 - `page.template.html` — 页面结构与 SVG 图标
 - `styles/` — 基础、播放器、外观、均衡器、播放列表、频谱、响应式、歌词样式
-- `scripts/` — 共享状态、曲库存储、音频分析、播放列表、播放器、交互、外观、歌词、抽屉滚动条、标签页标题、环心偏移、全屏运镜脚本
+- `scripts/` — 共享状态、曲库存储、音频分析、播放列表、播放器、交互、外观、歌词、抽屉滚动条、标签页标题、环心偏移、全屏运镜、随机播放和空间音效脚本
 - `build.mjs` — 将源码打包为单文件发布版
 
 修改源码后重新构建：
 
 ```sh
-cd chroma-audio-player-1.6.0-source
+cd chroma-audio-player-2.0.0-source
 node build.mjs
 ```
 
-将生成的 `chroma-audio-player-release-1.6.0.bundled.html` 复制为项目根目录的 `index.html`。浏览器测试步骤见[源码说明](chroma-audio-player-1.6.0-source/README.md)。
+构建会同时生成 `chroma-audio-player-release-2.0.0.bundled.html` 和项目根目录的 `index.html`。浏览器测试步骤见[源码说明](chroma-audio-player-2.0.0-source/README.md)。
 
 ### 🤖 开发说明
 
@@ -262,7 +276,9 @@ node build.mjs
 
 通过与 AI 的迭代开发构建，从早期 Beta 到当前 Release 系列。最新版本始终位于 `index.html`，旧版本归档在 `archive/` 目录。版本里程碑以 Git Tag 标记。
 
-**1.6.0 · 全屏运镜** 加入鼠标视差、闲时随机运镜和全屏展开过渡。优化背景绘制，移除圆环的大范围光晕，并修复长歌词在全屏下逐行偏移的问题。
+**2.0.0 · 空间音效与播放控制** 加入两款 Chroma Spatial 预设、独立随机与单曲循环、全屏控制栏和 C1 电平带流光，重新设计强调色选择器。修复切歌时歌词回滚和无缝衔接时暂停失效的问题。
+
+**[1.6.0 · 全屏运镜](archive/chroma-audio-player-release-1.6.0.html)** 加入鼠标视差、闲时随机运镜和全屏展开过渡。优化背景绘制，移除圆环的大范围光晕，并修复长歌词在全屏下逐行偏移的问题。
 
 **[1.5.1 · 可视化与播放列表](archive/chroma-audio-player-release-1.5.1.html)** 为圆环加入延迟轮廓和鼓点粒子，优化电平带渐变与分段进度线，减少重复绘制。打开播放列表时自动定位当前曲目，悬停可滚动查看完整歌名。
 
