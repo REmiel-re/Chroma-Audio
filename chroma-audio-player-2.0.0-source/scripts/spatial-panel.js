@@ -109,7 +109,7 @@
         spatialRelease = null;
         if (spatialFx) {
           if (spatialFx.preset !== spatialPreset) spatialFx.setPreset(spatialPreset);
-          if (restoringManualFade) mixSpatial(true, !isPlaybackActive());
+          if (restoringManualFade) mixSpatial(true, !playback.active);
           return;
         }
         if (spatialLoading) return spatialLoading;
@@ -124,7 +124,7 @@
             if (fx === spatialFx) spatialFailure(e);
           };
           fx.node.connect(spatialMix);
-          mixSpatial(true, !isPlaybackActive());
+          mixSpatial(true, !playback.active);
         }).catch(spatialFailure).finally(() => {
           spatialLoading = null;
           renderSpatial();
@@ -133,7 +133,7 @@
         return spatialLoading;
       }
       function resetSpatial() {
-        if (!gapSwitching && !gapHandoff) spatialFx?.reset();
+        if (!gapless.switching) spatialFx?.reset();
       }
       audio.addEventListener("seeking", resetSpatial);
       function chooseSpatialPreset(name) {

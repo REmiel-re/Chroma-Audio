@@ -87,8 +87,6 @@
         preGain = null,
         gaplessMainGain = null,
         eqFilters = [],
-        data = null,
-        raf = 0,
         seeking = false,
         toastTimer,
         muted = !!savedState.muted,
@@ -96,24 +94,8 @@
           ? savedState.volume
           : 0.8,
         lockedMaxHz = 16000,
-        particles = [],
-        lastBeat = 0,
-        analysisToken = 0,
-        smoothRing = new Float32Array(256),
         tracks = [],
-        currentTrack = -1,
-        visualProgress = 0,
-        trackTransition = 0,
-        visualFade = 0,
-        waveformFade = 0,
-        waveformStarted = false,
-        initialRevealDone = false,
-        progressWipe = 1,
-        progressWipeFrom = 0,
-        progressWipeStart = 0,
-        ribbonEraseActive = false,
-        ribbonEraseFrom = 0,
-        ribbonEraseStart = 0;
+        currentTrack = -1;
       let cropSource = null,
         cropPreviewURL = null,
         cropScale = 1,
@@ -421,11 +403,7 @@
         renderPlaybackModes();
         setAttr("#previous", "title", "previous");
         setAttr("#previous", "aria-label", "previous");
-        setAttr(
-          "#play",
-          "aria-label",
-          audio && !audio.paused ? "pause" : "play",
-        );
+        playback.refreshLabel();
         setAttr("#next", "title", "next");
         setAttr("#next", "aria-label", "next");
         setAttr("#mute", "title", "mute");

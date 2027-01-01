@@ -9,7 +9,7 @@ function run(...args) {
   return result.status === 0;
 }
 if (!run("chroma-audio-player-2.0.0-source/build.mjs", "--check")) process.exit(1);
-const suites = ["upgrade", "pro", "playlist", "spatial", "controls", "color", "picker-motion",
+const suites = ["upgrade", "visualizer", "switching", "pro", "playlist", "spatial", "controls", "color", "picker-motion",
   "playback-ui", "segmented", "ribbon", "background"];
 const requested = process.argv.slice(2);
 const selected = requested.length ? requested : suites;

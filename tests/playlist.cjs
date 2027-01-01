@@ -209,22 +209,27 @@ async function testVisualizer(browser, url) {
   await page.goto(url);
   await page.waitForFunction(() => !restoring);
   const result = await page.evaluate(() => {
-    startVisualization();
-    const idle = !visualizationRunning;
-    stopVisualization();
-    initAudioGraph();
-    resetVisualizerSamples();
+    visualHost.start();
+    const idle = !visualHost.running;
+    visualHost.stop();
     canvas.width = 1200;
     canvas.height = 400;
-    ribbonRevealActive = false;
-    ribbonReveal = 1;
+    const renderer = createVisualizer(ctx, "ribbon");
+    const levels = new Uint8Array(2048);
     let level = 0;
-    analyser.getByteFrequencyData = (samples) => samples.fill(level);
-    const paint = (progress, frames = 1) => {
-      ctx.clearRect(0, 0, 1200, 400);
-      visualProgress = progress;
-      drawRibbon(1200, 400, "230,110,180", frames);
-    };
+    const frame = {w:1200, h:400, accent:"230,110,180", sampleRate:48000,
+      data:levels, dt:16, now:0, progress:0};
+    function paint(progress, frames = 1) {
+      frame.progress = progress;
+      levels.fill(level);
+      // Let the original progress smoothing settle before sampling the line.
+      frame.dt = 1000 / 60 * 600;
+      frame.now += frame.dt;
+      renderer.render(frame);
+      frame.dt = 1000 / 60 * frames;
+      frame.now += frame.dt;
+      renderer.render(frame);
+    }
     // 读中线的实色部分，排除边缘泛光。左右各一条直线，中间 36 段。
     function runs(progress) {
       paint(progress);
@@ -255,19 +260,23 @@ async function testVisualizer(browser, url) {
     level = 0;
     paint(0, 180);
     const silent = blank();
-    Object.defineProperty(audio, "ended", { value: true, configurable: true });
-    ribbonEraseActive = true;
-    ribbonEraseStart = performance.now() - 1000;
-    ribbonEraseFrom = 1;
-    paint(1);
-    const erased = blank() && !ribbonEraseActive && visualProgress === 0;
-    prepareRing(192);
-    data.fill(255);
-    spawnParticles(600, 200, 82, 400, 1000, 16);
-    const beat = particles.length > 0;
-    prepareRing(160);
-    paintParticles("230,110,180", 2300);
-    return { idle, counts, visible, flow, silent, erased, beat, expired: !particles.length };
+    renderer.end(frame.now);
+    frame.ended = true;
+    frame.progress = 0;
+    frame.now += 1000;
+    renderer.render(frame);
+    const erased = blank() && renderer.progress === 0;
+    renderer.setMode("ring");
+    renderer.play();
+    frame.ended = false;
+    frame.now += 16;
+    levels.fill(255);
+    renderer.render(frame);
+    const beat = renderer.particleCount > 0;
+    frame.fullscreen = true;
+    frame.now += 1300;
+    renderer.render(frame);
+    return { idle, counts, visible, flow, silent, erased, beat, expired: !renderer.particleCount };
   });
   assert.deepEqual(result, {
     idle: true, counts: [0, 1, 19, 38, 38], visible: true, flow: true, silent: true,
@@ -347,9 +356,9 @@ async function testLyricsHandoff(browser, url) {
     return text;
   });
   assert.equal(during, "");
-  await page.waitForFunction(() => Lyrics.entries[0]?.text === "B" && !gapSwitching && !audio.paused);
+  await page.waitForFunction(() => Lyrics.entries[0]?.text === "B" && !gapless.switching && !audio.paused);
   await page.evaluate(() => selectTrack(0,true));
-  await page.waitForFunction(() => currentTrack === 1 && Lyrics.entries[0]?.text === "B" && !gapSwitching);
+  await page.waitForFunction(() => currentTrack === 1 && Lyrics.entries[0]?.text === "B" && !gapless.switching);
   const result = await page.evaluate(() => ({reads:window.reads, max:Math.max(...window.positions)}));
   assert.equal(result.reads, 1);
   assert.ok(result.max < .334, "Ring moved toward center: " + result.max);
@@ -417,15 +426,15 @@ async function testFullscreenMotion(browser, url) {
   const enter = async () => {
     await page.click("#fullscreenBtn");
     await page.waitForFunction(() => document.fullscreenElement && visualEl.classList.contains("motion"));
-    assert.ok(await page.evaluate(() => spectrumRAF === 0));
+    assert.ok(await page.evaluate(() => !spectrum.running));
     assert.ok(await page.evaluate(() => getComputedStyle($("#motionBackdrop")).willChange.includes("transform")));
   };
   const exit = async () => {
     await page.evaluate(() => document.exitFullscreen());
-    await page.waitForFunction(() => !visualEl.classList.contains("motion") && !ribbonPad);
+    await page.waitForFunction(() => !visualEl.classList.contains("motion") && !visualHost.pad);
     assert.ok(await page.evaluate(() => getComputedStyle($("#motionBackdrop")).willChange === "auto"));
     await page.evaluate(() => $("#spectrumCard").scrollIntoView());
-    await page.waitForFunction(() => spectrumRAF !== 0);
+    await page.waitForFunction(() => spectrum.running);
     assert.ok(await page.evaluate(() => [canvas, $("#lyricPlane"), $("#motionPlane"), $("#motionBackdrop")]
       .every(el => !el.style.transform)));
   };
@@ -448,7 +457,7 @@ async function testFullscreenMotion(browser, url) {
   assert.ok(tilts.some(v => v > 3 && v < 12));
   assert.ok(await page.evaluate(() => $("#lyricPlane").style.transform.includes("rotateY(-")));
   // The silent ring has a transparent center and a soft glow just outside its stroke.
-  await page.waitForFunction(() => waveformFade >= .999);
+  await page.waitForFunction(() => visualizer.reveal >= .999);
   const glow = await page.evaluate(() => {
     const x = Math.round(canvas.width / 3), y = Math.round(canvas.height * .49);
     const radius = Math.round(Math.min(canvas.width, canvas.height) * .205);
@@ -480,8 +489,8 @@ async function testFullscreenMotion(browser, url) {
     const translation = new DOMMatrix(getComputedStyle(track).transform).m42;
     return Math.abs(row.offsetTop + translation - track.children[1].offsetTop) <= 1;
   });
-  await page.evaluate(() => resize(true));
-  assert.ok(await page.evaluate(() => viewW === innerWidth && viewH === innerHeight));
+  await page.evaluate(() => visualHost.resize());
+  assert.ok(await page.evaluate(() => visualHost.width === innerWidth && visualHost.height === innerHeight));
   await exit();
   await page.evaluate(() => $("#modeRibbon").click());
   await enter();
@@ -507,7 +516,7 @@ async function testFullscreenMotion(browser, url) {
   await page.click("#quickFx");
   console.log("PASS  parallax over ring controls, ribbon controls, volume drag and effects menu");
   await page.mouse.move(1210, 690);
-  await page.waitForFunction(() => ribbonPad > 0 && $("#motionPlane").style.transform.includes("rotateY(7"));
+  await page.waitForFunction(() => visualHost.pad > 0 && $("#motionPlane").style.transform.includes("rotateY(7"));
   assert.ok(await page.evaluate(() => !canvas.style.transform && !$("#lyricPlane").style.transform));
   // A stationary pointer should yield to the camera, then take over again.
   await page.waitForFunction(() => !$("#motionPlane").style.transform.includes("rotateY(7"));
@@ -525,7 +534,7 @@ async function testFullscreenMotion(browser, url) {
     $("#idleMotionToggle").disabled && $("#parallaxLabel").textContent === "Fullscreen parallax"));
   await page.click("#fullscreenBtn");
   await page.waitForFunction(() => document.fullscreenElement);
-  assert.ok(await page.evaluate(() => !visualEl.classList.contains("motion") && !ribbonPad));
+  assert.ok(await page.evaluate(() => !visualEl.classList.contains("motion") && !visualHost.pad));
   assert.deepEqual(errors, []);
   await page.close();
   console.log("PASS  fullscreen entry, ring & lyric planes, ribbon, idle motion, pointer takeover, exit and settings");

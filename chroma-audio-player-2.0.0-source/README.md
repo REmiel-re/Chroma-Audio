@@ -56,11 +56,14 @@ styles and scripts into one HTML file.
 - `scripts/core.js` — shared state, preferences, utilities and translations
 - `scripts/library.js` — IndexedDB, migration, playlist saves and analysis cache
 - `scripts/audio-analysis.js` — audio graph, metadata, and track analysis
-- `scripts/playlist.js` — files, playlist, selection, and gapless playback
+- `scripts/playlist.js` — file import, playlist editing and selection
 - `scripts/shuffle.js` — playback order, random selection and history
 - `scripts/chroma-spatial.js` and `scripts/spatial-panel.js` — effect engine and preset controls
 - `scripts/fullscreen-controls.js` and `scripts/dock-contrast.js` — fullscreen transport and background contrast
-- `scripts/player.js` — transport controls, equalizer, spectrum, and visualizer
+- `scripts/player.js` — transport controls and media events
+- `scripts/playback-state.js` and `scripts/gapless.js` — playback state, preload and track handoff
+- `scripts/equalizer.js` and `scripts/spectrum.js` — manual EQ and spectrum comparison
+- `scripts/visualizer*.js` — canvas renderers and frame scheduling
 - `scripts/interface.js` — cursor, scrollbars, drag/drop, and panels
 - `scripts/appearance.js` — background, crop, palette, and startup restoration
 - `scripts/lyrics.js` — LRC parsing, binding, rendering, and verification
@@ -90,6 +93,23 @@ node build.mjs
 The build updates `chroma-audio-player-release-2.0.0.bundled.html` and
 `../index.html`. Run `node build.mjs --check` to verify both without writing.
 The application version is in the template metadata.
+
+## Audio regression checks
+
+Edit the processor under `spatial/` and run `node build.mjs` to regenerate
+`scripts/chroma-spatial.js` and both HTML files. The two spatial presets
+reserve 2 dB before linked stereo limiting. The detector checks intersample
+peaks at 4× and the release ramp lasts 32 ms. Manual EQ is unchanged.
+
+Run these checks from this source directory. The first compares the optimized
+processor with the reference fixture during preset changes, retuning and
+resets. The second requires Python, NumPy and SciPy and checks synthetic
+signals with independent 8× interpolation.
+
+```sh
+node ../tests/audio-audit/switch-check.cjs
+python ../tests/audio-audit/stress.py
+```
 
 ## Browser tests
 

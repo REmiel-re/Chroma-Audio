@@ -2,6 +2,21 @@ import { readFile, writeFile } from "node:fs/promises";
 
 const source = new URL("./", import.meta.url);
 const read = (path) => readFile(new URL(path, source), "utf8");
+// Keep the classic script usable by the unpacked page and the single-file build.
+const spatial = async name => (await read('spatial/'+name)).replace(/\r\n/g, '\n');
+const worklet = (await Promise.all(['eq','field','limiter','insert-path','stream']
+  .map(name=>spatial(name+'.js')))).join('\n');
+const config = JSON.stringify(JSON.parse(await spatial('preset.json')));
+const weights = await readFile(new URL('spatial/weights.f32',source));
+if (weights.length !== 160*64*4) throw new Error('Invalid spatial resampling bank');
+const engine = ";(()=>{\n'use strict';\nconst cfg="+config+",weights='"+weights.toString('base64')
+  +"',moduleURL='data:text/javascript;base64,"+Buffer.from(worklet).toString('base64')+"';\n"
+  +await spatial('tuning.js')+'\n'+await spatial('api.js')+'\n})();\n';
+const enginePath = new URL('scripts/chroma-spatial.js',source);
+if (process.argv.includes('--check')) {
+  if ((await readFile(enginePath,'utf8')).replace(/\r\n/g,'\n') !== engine)
+    throw new Error('chroma-spatial.js is out of date. Run node build.mjs in the source directory');
+} else await writeFile(enginePath,engine);
 const template = await read("page.template.html");
 
 // Follow the template's load order so source and bundled pages use the same modules.

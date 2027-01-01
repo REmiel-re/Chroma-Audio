@@ -31,7 +31,7 @@
           targetHeight = Math.max(240, Math.min(540, innerHeight * 0.5));
         clearTimeout(visualCollapseTimer);
         if (visualCollapseEnd) visual.removeEventListener("transitionend", visualCollapseEnd);
-        visualTransitioning = true;
+        visualHost.setTransitioning(true);
         visualEnabled = next;
         visual.classList.add("visual-toggle-animating");
         canvasEl.style.height = targetHeight + "px";
@@ -40,15 +40,15 @@
           // remove collapsed state, then assign a numeric target on the next frame.
           visual.style.height = "0px";
           updateVisualControls();
-          resizeDirty = true;
-          startVisualization();
+          visualHost.invalidate();
+          visualHost.start();
           requestAnimationFrame(() => {
             if (token === visualCollapseToken) visual.style.height = targetHeight + "px";
           });
         } else {
           visual.style.height = visual.getBoundingClientRect().height + "px";
           updateVisualControls();
-          // visualTransitioning keeps the existing RAF alive until height reaches zero.
+          // The transition keeps the existing RAF alive until height reaches zero.
           requestAnimationFrame(() => {
             if (token === visualCollapseToken) visual.style.height = "0px";
           });
@@ -59,17 +59,17 @@
           clearTimeout(visualCollapseTimer);
           visual.removeEventListener("transitionend", finish);
           visualCollapseEnd = null;
-          visualTransitioning = false;
+          visualHost.setTransitioning(false);
           visual.classList.remove("visual-toggle-animating");
           if (visualEnabled) {
             visual.style.removeProperty("height");
             canvasEl.style.removeProperty("height");
-            resizeDirty = true;
-            startVisualization();
+            visualHost.invalidate();
+            visualHost.start();
           } else {
             visual.style.removeProperty("height");
             canvasEl.style.removeProperty("height");
-            stopVisualization();
+            visualHost.stop();
           }
         };
         visualCollapseEnd = finish;
@@ -92,16 +92,9 @@
         button.onclick = () => {
           const mode = button.dataset.visualMode;
           if (mode === visualMode) return;
-          visualMode = mode; resetVisualizerSamples();
-          if (mode === "ring") {
-            waveformStarted = true; waveformFade = 1;
-          } else if (!ribbonRevealPlayed) {
-            ribbonRevealPlayed = true;
-            ribbonReveal = 0; ribbonRevealActive = true;
-          } else {
-            ribbonReveal = 1; ribbonRevealActive = false;
-          }
-          updateVisualControls(); startVisualization(); saveState();
+          visualMode = mode;
+          visualizer.setMode(mode);
+          updateVisualControls(); visualHost.start(); saveState();
         };
       });
       updateVisualControls();

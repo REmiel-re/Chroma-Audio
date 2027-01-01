@@ -110,8 +110,11 @@
   function reset() {
     pointer=null;seeking=false;hide();
     seek.classList.remove("dragging");
-    seek.disabled=!ready();
-    if (!ready()) {
+    const available = ready() && !audio.error;
+    // Keep the rail stable while a replacement track is reading metadata.
+    seek.classList.toggle("loading", !available && !!audio.src && !audio.error);
+    seek.disabled = !available;
+    if (!available) {
       seek.value=0;updateDarkRangeFill(seek);
       $("#current").textContent=$("#duration").textContent=fmt(0);
     }

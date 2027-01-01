@@ -117,7 +117,7 @@ const fullscreenMotion = (() => {
 
   function updateAim(dt, now) {
     const idle = idleMotionEnabled && !held && !document.hidden &&
-      now - lastInput >= idleDelay && isPlaybackActive();
+      now - lastInput >= idleDelay && playback.active;
     // Blend absolute targets, never add the idle path to the last pointer pose.
     const target = idle ? wander(dt) : pointer;
     if (idle !== automatic) {

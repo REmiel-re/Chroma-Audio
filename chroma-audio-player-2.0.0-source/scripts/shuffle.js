@@ -103,9 +103,9 @@ function renderPlaybackModes() {
 function refreshPlaybackMode() {
   renderPlaybackModes();
   // Discard a pending preload, but never interrupt an audible handoff.
-  if (!gapSwitching) {
-    clearGapless();
-    tryGapless();
+  if (!gapless.switching) {
+    gapless.clear();
+    gapless.preload();
   }
   saveState();
 }

@@ -41,7 +41,7 @@
 /* Keep the range hit area stable as the painted rail expands. */
 .seek { position: relative; }
 #seek { touch-action: pan-y; margin: 0; }
-#seek:disabled { opacity: .55; }
+#seek:disabled:not(.loading) { opacity: .55; }
 #seekTip {
   position: absolute; z-index: 2; bottom: calc(100% - 1px);
   color: var(--text); font-size: var(--caption); font-variant-numeric: tabular-nums;
@@ -55,10 +55,10 @@
 /* Hide only the handle, retaining the native drag target. */
 #seek::-webkit-slider-thumb { opacity: 0; }
 #seek::-moz-range-thumb { opacity: 0; }
-#seek:enabled:is(:hover,.dragging,:focus-visible)::-webkit-slider-runnable-track { height: 6px; }
-#seek:enabled:is(:hover,.dragging,:focus-visible)::-webkit-slider-thumb { margin-top: -4px; }
+#seek:is(:enabled,.loading):is(:hover,.dragging,:focus-visible)::-webkit-slider-runnable-track { height: 6px; }
+#seek:is(:enabled,.loading):is(:hover,.dragging,:focus-visible)::-webkit-slider-thumb { margin-top: -4px; }
 #seek::-moz-range-track { transition: height var(--hover); }
-#seek:enabled:is(:hover,.dragging,:focus-visible)::-moz-range-track { height: 6px; }
+#seek:is(:enabled,.loading):is(:hover,.dragging,:focus-visible)::-moz-range-track { height: 6px; }
 
 /* The ordinary player already has the full spatial switch below it. */
 #quickFx { display: none; }

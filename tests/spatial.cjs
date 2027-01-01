@@ -54,7 +54,7 @@ function tone(name) {
   await p.evaluate(()=>{for(let i=0;i<8;i++)for(const m of ["off","field","spatial"])document.querySelector('[data-spatial="'+m+'"]').click()});
   assert(Math.abs((await peak())-mid)<.002);
   await p.evaluate(()=>{audio.currentTime=5;});
-  await p.waitForFunction(()=>currentTrack===1&&!gapSwitching&&!audio.paused&&audio.currentTime>.45);
+  await p.waitForFunction(()=>currentTrack===1&&!gapless.switching&&!audio.paused&&audio.currentTime>.45);
   assert(Math.abs((await peak())-mid)<.002);
   await p.evaluate(()=>{audio.pause();writeState()});
   await p.reload();await p.waitForFunction(()=>!restoring);

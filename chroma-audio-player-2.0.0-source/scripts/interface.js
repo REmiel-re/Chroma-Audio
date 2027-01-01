@@ -36,13 +36,13 @@
       );
       window.addEventListener("blur", () => {
         cursorEl.classList.remove("visible");
-        particles.length = 0;
-        resizeDirty = true;
+        visualizer.clearParticles();
+        visualHost.invalidate();
       });
       document.addEventListener("visibilitychange", () => {
-        particles.length = 0;
-        resizeDirty = true;
-        if (!document.hidden) resize(true);
+        visualizer.clearParticles();
+        visualHost.invalidate();
+        if (!document.hidden) visualHost.resize();
       });
       const pageBar = $("#pageScrollbar"),
         pageThumb = $("#pageScrollThumb");
@@ -158,8 +158,7 @@
             () => cursorEl.classList.remove("visible"),
             2500,
           );
-        resizeDirty = true;
-        resize(true);
+        visualHost.resize();
       });
       let dragDepth = 0;
       function internalPlaylistDrag(e) {

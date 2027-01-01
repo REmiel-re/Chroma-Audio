@@ -56,7 +56,7 @@
           if (target !== lastX) {
             lastX = target;
             // 粒子存的是绝对坐标，中心一挪就得重新撒
-            if (typeof particles !== "undefined") particles.length = 0;
+            visualizer.clearParticles();
             if (visual) visual.classList.toggle("ring-left", target < 0.5);
           }
 

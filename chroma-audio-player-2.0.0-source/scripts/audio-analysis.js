@@ -61,10 +61,6 @@
         outputGain.connect(audioCtx.destination);
         outputGain.gain.value = muted ? 0 : outputVolume;
         audio.volume = 1;
-        data = new Uint8Array(analyser.frequencyBinCount);
-        spectrumBeforeData = new Float32Array(beforeAnalyser.frequencyBinCount);
-        spectrumAfterData = new Float32Array(analyser.frequencyBinCount);
-        spectrumMapDirty = true;
       }
       function fftMagnitudes(input) {
         const n = input.length,

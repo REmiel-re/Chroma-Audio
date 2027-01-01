@@ -75,7 +75,7 @@ const edge=process.env.EDGE_PATH || "C:/Program Files (x86)/Microsoft/Edge/Appli
     await until(()=>spatialFx && audio.currentTime>.8);
     await evaluate(()=>{audioCtx.onstatechange=()=>events.push([audioCtx.state,audio.currentTime]);});
     const read=()=>evaluate(()=>({
-      hidden:document.hidden, frames:visualizationRunning, state:audioCtx.state, preset:spatialPreset,
+      hidden:document.hidden, frames:visualHost.running, state:audioCtx.state, preset:spatialPreset,
       time:audio.currentTime,clock:audioCtx.currentTime,wall:performance.now()/1000,
       latency:audioCtx.baseLatency, output:audioCtx.outputLatency, drops:audioCtx.playbackStats?.underrunEvents,
       duration:audioCtx.playbackStats?.underrunDuration, analyzed:tracks.filter(t=>t.maxHz).length, events
@@ -93,7 +93,7 @@ const edge=process.env.EDGE_PATH || "C:/Program Files (x86)/Microsoft/Edge/Appli
     const last=await read();
     console.log("background end",JSON.stringify(last));
     await send("Target.activateTarget",{targetId});
-    await until(()=>!document.hidden && visualizationRunning);
+    await until(()=>!document.hidden && visualHost.running);
     const end=await read();
     console.log("resumed",JSON.stringify(end));
     assert.equal(first.frames,false);
